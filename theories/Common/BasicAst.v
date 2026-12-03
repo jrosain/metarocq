@@ -11,7 +11,7 @@ Inductive name : Set :=
 | nNamed (_ : ident).
 Derive NoConfusion EqDec for name.
 
-Inductive relevance : Set := Relevant | Irrelevant.
+Inductive relevance : Set := Relevant | Irrelevant | RelevanceVar (x : nat).
 Derive NoConfusion EqDec for relevance.
 
 (** Binders annotated with relevance *)
@@ -52,6 +52,7 @@ Definition string_of_relevance (r : relevance) :=
   match r with
   | Relevant => "Relevant"
   | Irrelevant => "Irrelevant"
+  | RelevanceVar x => "RelevanceVar(" ^ string_of_nat x ^ ")"
   end.
 
 (** The kind of a cast *)

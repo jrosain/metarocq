@@ -191,10 +191,10 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
     apply (lookup_constructor_declared_gen (id:=(proj_ind p, 0)) hl).
   Qed.
 
-  Definition on_udecl_decl {A} (F : ulvls_decl -> A) d : A :=
+  Definition on_udecl_decl {A} (F : univs_decl -> A) d : A :=
   match d with
-  | ConstantDecl cb => F cb.(cst_ulvls)
-  | InductiveDecl mb => F mb.(ind_ulvls)
+  | ConstantDecl cb => F cb.(cst_univs)
+  | InductiveDecl mb => F mb.(ind_univs)
   end.
 
   Definition ulvls_decl_of_decl := on_udecl_decl (fun x => x).
@@ -237,7 +237,7 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
 
   Definition global_ext_constraints (Σ : global_env_ext) : UnivConstraintSet.t :=
     UnivConstraintSet.union
-      (constraints_of_udecl (snd Σ))
+      (ulvl_csts_of_udecl (snd Σ))
       (global_constraints Σ.1).
 
   Coercion global_ext_constraints : global_env_ext >-> UnivConstraintSet.t.
@@ -256,24 +256,24 @@ Module Lookup (T : Term) (E : EnvironmentSig T).
   (** Check that [uctx] instantiated at [u] is consistent with
     the current universe graph. *)
 
-  Definition consistent_instance `{checker_flags} (lvs : LevelSet.t) (φ : UnivConstraintSet.t) uctx (u : Instance.t) :=
+  Definition consistent_ulvl_instance `{checker_flags} (lvs : LevelSet.t) (φ : UnivConstraintSet.t) uctx (u : list UnivLvl.t) :=
     match uctx with
     | Monomorphic_ctx => List.length u = 0
     | Polymorphic_ctx c =>
       (* levels of the instance already declared *)
       forallb (fun l : UnivLvl.t => LevelSet.subset (UnivLvl.levels l) lvs) u /\
-      List.length u = List.length c.1 /\
-      valid_constraints φ (subst_instance_cstrs u c.2)
+      List.length u = List.length (BoundNames.ulvls c.1) /\
+      valid_constraints φ (subst_ulvl_instance_cstrs u c.2)
     end.
 
-  Definition consistent_instance_ext `{checker_flags} Σ :=
-    consistent_instance (global_ext_levels Σ) (global_ext_constraints Σ).
+  Definition consistent_ulvl_instance_ext `{checker_flags} Σ :=
+    consistent_ulvl_instance (global_ext_levels Σ) (global_ext_constraints Σ).
 
   Lemma consistent_instance_length {cf : checker_flags} {Σ : global_env_ext} {univs u} :
-    consistent_instance_ext Σ univs u ->
+    consistent_ulvl_instance_ext Σ univs u ->
     #|u| = #|abstract_instance univs|.
   Proof.
-    unfold consistent_instance_ext, consistent_instance.
+    unfold consistent_ulvl_instance_ext, consistent_ulvl_instance.
     destruct univs; simpl; auto.
     intros [_ [H _]].
     destruct cst; simpl in *.
@@ -1294,7 +1294,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Open Scope type_scope.
 
     Definition univs_ext_constraints univs φ :=
-      UnivConstraintSet.union (constraints_of_udecl φ) univs.
+      UnivConstraintSet.union (ulvl_csts_of_udecl φ) univs.
 
     Definition satisfiable_udecl (univs : ContextSet.t) φ
       := consistent (univs_ext_constraints (ContextSet.constraints univs) φ).
@@ -1302,12 +1302,12 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     (* Check that: *)
     (*   - declared levels are fresh *)
     (*   - all levels used in constraints are declared *)
-    Definition on_udecl (univs : ContextSet.t) (udecl : ulvls_decl)
+    Definition on_udecl (univs : ContextSet.t) (udecl : univs_decl)
       := let levels := levels_of_udecl udecl in
         let global_levels := global_levels univs in
         let all_levels := LevelSet.union levels global_levels in
         LevelSet.For_all (fun l => ~ LevelSet.In l global_levels) levels
-        /\ UnivConstraintSet.For_all (declared_ulvl_cstr_levels all_levels) (constraints_of_udecl udecl)
+        /\ UnivConstraintSet.For_all (declared_ulvl_cstr_levels all_levels) (ulvl_csts_of_udecl udecl)
         /\ satisfiable_udecl univs udecl.
 
     (** Positivity checking of the inductive, ensuring that the inductive itself
@@ -1431,7 +1431,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition lift_ulvl n u :=
       UnivLvl.map (on_fst (lift_level n)) u.
 
-    Definition lift_instance n l :=
+    Definition lift_ulvl_instance n l :=
       map (lift_ulvl n) l.
 
     Definition lift_constraint n (c : UnivLvl.t * ConstraintType.t * UnivLvl.t) :=
@@ -1445,7 +1445,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition level_var_instance n (inst : list name) : LevelInstance.t :=
       mapi_rec (fun i _ => Level.lvar i) inst n.
 
-    Fixpoint variance_cstrs (v : list Variance.t) (u u' : Instance.t) :=
+    Definition sort_var_instance n (inst : list name) : SortInstance.t :=
+      mapi_rec (fun i _ => sVar i) inst n.
+
+    Fixpoint variance_cstrs (v : list Variance.t) (u u' : list UnivLvl.t) :=
       match v, u, u' with
       | _, [], [] => UnivConstraintSet.empty
       | v :: vs, u :: us, u' :: us' =>
@@ -1466,12 +1469,15 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | Monomorphic_ctx => None
       | Polymorphic_ctx auctx =>
         let (inst, cstrs) := auctx in
-        let u' : Instance.t := level_var_instance 0 inst in
-        let u := lift_instance #|inst| u' in
-        let cstrs := UnivConstraintSet.union cstrs (lift_constraints #|inst| cstrs) in
-        let cstrv := variance_cstrs v u u' in
-        let auctx' := (inst ++ inst, UnivConstraintSet.union cstrs cstrv) in
-        Some (Polymorphic_ctx auctx', u, u')
+        let u' := level_var_instance 0 (BoundNames.ulvls inst) in
+        let u := lift_ulvl_instance #|BoundNames.ulvls inst| (Instance.ulvls u') in
+        let cstrs := UnivConstraintSet.union cstrs (lift_constraints #|BoundNames.ulvls inst| cstrs) in
+        let cstrv := variance_cstrs v u (Instance.ulvls u') in
+        let auctx' := ( BoundNames.mk (BoundNames.ulvls inst ++ BoundNames.ulvls inst) (BoundNames.sorts inst)
+                      , UnivConstraintSet.union cstrs cstrv) in
+        Some (Polymorphic_ctx auctx'
+             , Instance.mk u (sort_var_instance 0 (BoundNames.sorts inst))
+             , Instance.mk' u' (sort_var_instance 0 (BoundNames.sorts inst)))
       end.
 
     (** A constructor type respects the given variance [v] if each constructor
@@ -1483,7 +1489,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
     Definition ind_arities mdecl := arities_context (ind_bodies mdecl).
 
     Definition ind_respects_variance Σ mdecl v indices :=
-      let univs := ind_ulvls mdecl in
+      let univs := ind_univs mdecl in
       match variance_ulvls univs v with
       | Some (univs, u, u') =>
         cumul_ctx_rel Pcmp (Σ, univs) (smash_context [] (ind_params mdecl))@[u]
@@ -1493,7 +1499,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       end.
 
     Definition cstr_respects_variance Σ mdecl v cs :=
-      let univs := ind_ulvls mdecl in
+      let univs := ind_univs mdecl in
       match variance_ulvls univs v with
       | Some (univs, u, u') =>
         cumul_ctx_rel Pcmp (Σ, univs) (ind_arities mdecl ,,, smash_context [] (ind_params mdecl))@[u]
@@ -1580,7 +1586,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         on_proj_type :
           (** The stored projection type already has the references to the inductive
               type substituted along with the previous arguments replaced by projections. *)
-          let u := abstract_instance mdecl.(ind_ulvls) in
+          let u := abstract_instance mdecl.(ind_univs) in
           let ind := {| inductive_mind := mind; inductive_ind := i |} in
           p.(proj_type) = subst (inds mind (Instance.of_level_instance u) mdecl.(ind_bodies)) (S (ind_npars mdecl))
             (subst (projs ind mdecl.(ind_npars) k) 0
@@ -1637,6 +1643,15 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       | _ => (* All other inductives in SProp are squashed *) IntoSProp
       end.
 
+
+    (** The inductive is predicative: check that all constructors arguments are
+        smaller than the declared ulvl. *)
+    Definition check_predicative_sort (Σ : global_env_ext) params ind_indices cdecls ind_sort :=
+      check_constructors_smaller Σ cdecls ind_sort
+      × if indices_matter then
+          type_local_ctx Σ params ind_indices ind_sort
+        else True.
+
     Definition check_ind_sorts (Σ : global_env_ext)
               params kelim ind_indices cdecls ind_sort : Type :=
       match Universe.to_family ind_sort with
@@ -1650,13 +1665,10 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         (** No ulvl-checking to do: any size of constructor argument is allowed,
             however elimination restrictions apply. *)
         (allowed_eliminations_subset kelim (elim_univ_sprop_ind cdecls) : Type)
-      | _ =>
-        (** The inductive is predicative: check that all constructors arguments are
-            smaller than the declared ulvl. *)
-        check_constructors_smaller Σ cdecls ind_sort
-        × if indices_matter then
-            type_local_ctx Σ params ind_indices ind_sort
-          else True
+      | sType => check_predicative_sort Σ params ind_indices cdecls ind_sort
+      | sVar x =>
+          allowed_eliminations_subset kelim (IntoVar x) ×
+          check_predicative_sort Σ params ind_indices cdecls ind_sort
       end.
 
     Record on_ind_body Σ mind mdecl i idecl :=
@@ -1711,9 +1723,9 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         | Some v =>
           ∑ univs' i i',
             [/\ (variance_ulvls univs v = Some (univs', i, i')),
-              consistent_instance_ext (Σ, univs') univs i,
-              consistent_instance_ext (Σ, univs') univs i' &
-              List.length v = #|UContext.instance (AUContext.repr auctx)|]
+              consistent_ulvl_instance_ext (Σ, univs') univs (Instance.ulvls i),
+              consistent_ulvl_instance_ext (Σ, univs') univs (Instance.ulvls i') &
+              List.length v = #|UContext.lvl_inst (AUContext.repr auctx)|]
         end
       end.
 
@@ -1728,7 +1740,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
         onNpars : context_assumptions mdecl.(ind_params) = mdecl.(ind_npars);
         (** We check that the variance annotations are well-formed: i.e. they
           form a valid ulvl context. *)
-        onVariance : on_variance Σ mdecl.(ind_ulvls) mdecl.(ind_variance);
+        onVariance : on_variance Σ mdecl.(ind_univs) mdecl.(ind_variance);
       }.
 
     (** *** Typing of constant declarations *)
@@ -1813,8 +1825,8 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       intro H; split => //.
       unfold empty_ext, snd. repeat split.
       - unfold levels_of_udecl. intros x e. lsets.
-      - unfold constraints_of_udecl. intros x e. ucsets.
-      - unfold satisfiable_udecl, univs_ext_constraints, constraints_of_udecl, fst_ctx, fst => //.
+      - unfold ulvl_csts_of_udecl. intros x e. ucsets.
+      - unfold satisfiable_udecl, univs_ext_constraints, ulvl_csts_of_udecl, fst_ctx, fst => //.
         destruct H as ((cstrs & _ & consistent) & decls).
         destruct consistent; eexists.
         intros v e. specialize (H v e); tea.
@@ -1917,7 +1929,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
 
   Lemma cstr_respects_variance_impl_gen Σ mdecl v cs args Pcmp :
     { Pcmp' & @cstr_respects_variance Pcmp' Σ mdecl v cs } ->
-    (match variance_ulvls (ind_ulvls mdecl) v with
+    (match variance_ulvls (ind_univs mdecl) v with
      | Some (univs, u, u')
        => forall Γ t T pb,
          All (fun Pcmp' => Pcmp' (Σ, univs) Γ pb t T) args ->
@@ -1950,7 +1962,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Qed.
 
   Lemma cstr_respects_variance_impl Σ Σ' mdecl v cs Pcmp Pcmp' :
-    (match variance_ulvls (ind_ulvls mdecl) v with
+    (match variance_ulvls (ind_univs mdecl) v with
      | Some (univs, u, u')
        => forall Γ t T pb,
          Pcmp (Σ, univs) Γ pb t T ->
@@ -2038,7 +2050,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
   Qed.
 
   Lemma ind_respects_variance_impl Σ Σ' mdecl v cs Pcmp Pcmp' :
-    match variance_ulvls (ind_ulvls mdecl) v with
+    match variance_ulvls (ind_univs mdecl) v with
      | Some (univs, u, u')
        => forall Γ t T pb,
          Pcmp (Σ, univs) Γ pb t T ->
@@ -2072,7 +2084,7 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
                      => repeat match goal with |- sigT _ => eexists end;
                         split; tea
                    end
-                 | progress unfold config.impl, consistent_instance_ext, consistent_instance, valid_constraints in *
+                 | progress unfold config.impl, consistent_ulvl_instance_ext, consistent_ulvl_instance, valid_constraints in *
                  | progress cbn in * => //=
                  | match goal with
                    | [ |- context[match ?x with _ => _ end] ] => destruct x eqn:?; subst
@@ -2134,14 +2146,14 @@ Module GlobalMaps (T: Term) (E: EnvironmentSig T) (TU : TermUtils T E) (ET: EnvT
       + exact (onProjections X).
       + pose proof (ind_sorts X) as X1. unfold check_ind_sorts in *.
         destruct Universe.to_family; auto.
-        destruct X1 as [constr_smaller type_local_ctx].
-        split.
-        * apply Xc, constr_smaller.
-        * unfold config.impl in Xcf.
-          revert type_local_ctx.
-          do 2 destruct indices_matter => //=.
-          2: now rewrite ?andb_false_r //= in Xcf.
-          intro. eapply type_local_ctx_impl; eauto.
+        2: split; try easy.
+        2: destruct X1 as [_ X1].
+        all: destruct X1 as [constr_smaller type_local_ctx]; split.
+        1,3: apply Xc, constr_smaller.
+        all: unfold config.impl in Xcf; revert type_local_ctx.
+        all: do 2 destruct indices_matter => //=.
+        2,4: now rewrite ?andb_false_r //= in Xcf.
+        all: intro; eapply type_local_ctx_impl; eauto.
       + apply (ind_relevance_compat X).
       + generalize (X.(onIndices)). destruct ind_variance => //.
         apply ind_respects_variance_impl.

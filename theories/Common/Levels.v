@@ -1238,63 +1238,6 @@ Module LevelInstance.
 
 End LevelInstance.
 
-Module Instance.
-
-  (** A universe instance represents a vector of arguments
-      to a polymorphic definition (constant, inductive or constructor). *)
-  Definition t := list UnivLvl.t.
-
-  Definition empty : t := [].
-  Definition is_empty (i : t) : bool :=
-    match i with
-    | [] => true
-    | _ => false
-    end.
-
-  Definition eqb (i j : t) :=
-    forallb2 UnivLvl.eqb i j.
-
-
-  Definition of_level_instance : LevelInstance.t -> t := map UnivLvl.of_level.
-
-End Instance.
-
-Coercion Instance.of_level_instance : LevelInstance.t >-> Instance.t.
-
-Module UContext.
-  Definition t := list name × (LevelInstance.t × UnivConstraintSet.t).
-
-  Definition make' : LevelInstance.t -> UnivConstraintSet.t -> LevelInstance.t × UnivConstraintSet.t := pair.
-  Definition make (ids : list name) (inst_ctrs : LevelInstance.t × UnivConstraintSet.t) : t := (ids, inst_ctrs).
-
-  Definition empty : t := ([], (LevelInstance.empty, UnivConstraintSet.empty)).
-
-  Definition instance : t -> LevelInstance.t := fun x => fst (snd x).
-  Definition constraints : t -> UnivConstraintSet.t := fun x => snd (snd x).
-
-  Definition dest : t -> list name * (LevelInstance.t * UnivConstraintSet.t) := fun x => x.
-End UContext.
-
-Module AUContext.
-  Definition t := list name × UnivConstraintSet.t.
-
-  Definition make (ids : list name) (ctrs : UnivConstraintSet.t) : t := (ids, ctrs).
-  Definition repr (x : t) : UContext.t :=
-    let (u, cst) := x in
-    (u, (mapi (fun i _ => Level.lvar i) u, cst)).
-
-  Definition levels (uctx : t) : LevelSet.t :=
-    LevelSetProp.of_list (fst (snd (repr uctx))).
-
-  #[local]
-  Existing Instance EqDec_ReflectEq.
-  Definition inter (au av : AUContext.t) : AUContext.t :=
-    let prefix := (split_prefix au.1 av.1).1.1 in
-    let lvls := fold_left_i (fun s i _ => LevelSet.add (Level.lvar i) s) prefix LevelSet.empty in
-    let filter := UnivConstraintSet.filter (is_declared_ulvl_cstr_levels lvls) in
-    make prefix (UnivConstraintSet.union (filter au.2) (filter av.2)).
-End AUContext.
-
 Module ContextSet.
   Definition t := LevelSet.t × UnivConstraintSet.t.
 
@@ -1413,24 +1356,6 @@ End Variance.
 (** What to check of two instances *)
 Variant opt_variance :=
   AllEqual | AllIrrelevant | Variance of list Variance.t.
-
-Inductive ulvls_decl : Type :=
-| Monomorphic_ctx
-| Polymorphic_ctx (cst : AUContext.t).
-
-Derive NoConfusion for ulvls_decl.
-
-Definition levels_of_udecl u :=
-  match u with
-  | Monomorphic_ctx => LevelSet.empty
-  | Polymorphic_ctx ctx => AUContext.levels ctx
-  end.
-
-Definition constraints_of_udecl u :=
-  match u with
-  | Monomorphic_ctx => UnivConstraintSet.empty
-  | Polymorphic_ctx ctx => snd (snd (AUContext.repr ctx))
-  end.
 
 Declare Scope univ_scope.
 Delimit Scope univ_scope with u.

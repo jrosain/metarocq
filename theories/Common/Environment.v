@@ -421,7 +421,7 @@ Module Environment (T : Term).
     ind_bodies : list one_inductive_body ;
     (** Whether the mutual inductive is universe monomorphic or universe polymorphic,
         and information about the local universes if polymorphic. *)
-    ind_ulvls : ulvls_decl;
+    ind_univs : univs_decl;
     (** Variance information. `None` when non-cumulative. *)
     ind_variance : option (list Levels.Variance.t) }.
 
@@ -433,14 +433,14 @@ Module Environment (T : Term).
     cst_body : option term;
     (** Whether the constant is universe monomorphic or polymorphic, and if polymorphic
         information about its local universes. *)
-    cst_ulvls : ulvls_decl;
+    cst_univs : univs_decl;
     (** Proof relevance of this constant. *)
     cst_relevance : relevance }.
 
   Definition map_constant_body f decl :=
     {| cst_type := f decl.(cst_type);
        cst_body := option_map f decl.(cst_body);
-       cst_ulvls := decl.(cst_ulvls);
+       cst_univs := decl.(cst_univs);
        cst_relevance := decl.(cst_relevance) |}.
 
   Lemma map_cst_type f decl :
@@ -913,23 +913,23 @@ Module Environment (T : Term).
     tProd {| binder_name := nAnon; binder_relevance := rel_of_Type |}
       dom (lift 1 0 codom).
 
-  Definition array_uctx := ([nAnon], UnivConstraintSet.empty).
+  Definition array_uctx := ((BoundNames.mk [nAnon] []), UnivConstraintSet.empty).
 
   Definition primitive_invariants (p : prim_tag) (cdecl : constant_body) :=
     match p with
     | primInt | primFloat | primString =>
      [/\ cdecl.(cst_type) = tUniv Universe.type0, cdecl.(cst_body) = None &
-          cdecl.(cst_ulvls) = Monomorphic_ctx]
+          cdecl.(cst_univs) = Monomorphic_ctx]
     | primArray =>
       let s := Universe.mk sType (UnivLvl.of_level (Level.lvar 0)) in
       [/\ cdecl.(cst_type) = tImpl (tUniv s) (tUniv s), cdecl.(cst_body) = None &
-        cdecl.(cst_ulvls) = Polymorphic_ctx array_uctx]
+        cdecl.(cst_univs) = Polymorphic_ctx array_uctx]
     end.
 
   (** A context of global declarations + global universe constraints,
       i.e. a global environment *)
 
-  Definition global_env_ext : Type := global_env * ulvls_decl.
+  Definition global_env_ext : Type := global_env * univs_decl.
 
   (** Use a coercion for this common projection of the global context. *)
   Definition fst_ctx : global_env_ext -> global_env := fst.
