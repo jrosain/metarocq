@@ -147,7 +147,7 @@ Section CheckLeqProcedure.
     ~~ check_univs || UnivConstraintSet.for_all check_cstr c.
 
   Definition eqb_ulvl_instance_gen (u1 u2 : Instance.t) : bool :=
-    forallb2 check_eqb_ulvl_gen u1 u2.
+    forallb2 check_eqb_ulvl_gen (Instance.ulvls u1) (Instance.ulvls u2).
 
   Definition leqb_univ_gen (s1 s2 : Universe.t) :=
     leqb_univ_ (fun _ => check_leqb_ulvl_gen) false s1 s2.
@@ -600,8 +600,41 @@ Section CheckLeq.
       * move: H'; rewrite /Levels.leq_ulvl /Levels.leq0_ulvl.
         unfold valid_cstr, valid0_cstr. destruct check_univs => //.
         move=> hv v /hv. now constructor.
+    - toProp; destruct H as [e | H].
+      * apply (@elimP _ _ (eqb_spec _ _)) in e; injection e => e1 e2; assumption.
+      * toProp; destruct H; repeat toProp.
+        destruct H as [e _]; apply (@elimP _ _ (eqb_spec _ _)) in e; assumption.
+    - unfold levels_declared_univ in Hu1, Hu2; cbn in *; cbn in *.
+      toProp. destruct H.
+      apply (@elimP _ _ (eqb_spec _ _)) in H.
+      injection H => e; noconf e.
+      reflexivity.
+      toProp. destruct H as [hle hle'].
+      repeat toProp. destruct hle as [e hle], hle' as [e' hle'].
+      apply (check_leqb_ulvl_spec_gen _ leqb_correct) in hle'.
+      apply (check_leqb_ulvl_spec_gen _ leqb_correct) in hle.
+      unfold valid_cstr, valid0_cstr in hle, hle'.
+      apply antisymmetry; unfold Levels.leq_ulvl, Levels.leq0_ulvl;
+      destruct check_univs => //.
+      now move=> v /hle; intros s; depelim s.
+      now move=> v /hle'; intros s; depelim s.
+      all:split; now apply levels_declared_uctx.
+    - toProp; right.
+      apply partial_order_equivalence in H1 as [H H'].
+      repeat toProp.
+      * by apply (@introP _ _ (eqb_spec _ _)).
+      * apply/(check_leqb_ulvl_spec_gen _ leqb_correct).
+        + split; now apply levels_declared_uctx.
+        + move: H; rewrite /Levels.leq_ulvl /Levels.leq0_ulvl.
+          unfold valid_cstr, valid0_cstr. destruct check_univs => //.
+          move=> hv v /hv. now constructor.
+      * by apply (@introP _ _ (eqb_spec _ _)).
+      * apply/(check_leqb_ulvl_spec_gen _ leqb_correct).
+        + split; now apply levels_declared_uctx.
+        + move: H'; rewrite /Levels.leq_ulvl /Levels.leq0_ulvl.
+          unfold valid_cstr, valid0_cstr. destruct check_univs => //.
+          move=> hv v /hv. now constructor.
   Qed.
-
 
   Lemma check_leqb_univ_spec_gen check
       (leqb_correct : check_spec check)
@@ -617,19 +650,21 @@ Section CheckLeq.
       injection H => e e'; noconf e; noconf e'.
       reflexivity.
       destruct s, s0; cbn in *; try easy.
-      apply (check_leqb_ulvl_spec_gen _ leqb_correct) in H.
-      unfold valid_cstr, valid0_cstr in H.
-      unfold Levels.leq_ulvl, Levels.leq0_ulvl;
-      destruct check_univs => //.
-      now move=> v /H; intros s; depelim s.
-      all:split; now apply levels_declared_uctx.
+      2: toProp; destruct H as [e H]; split; [by apply (@elimP _ _ (eqb_spec _ _))|].
+      all: apply (check_leqb_ulvl_spec_gen _ leqb_correct) in H.
+      all: unfold valid_cstr, valid0_cstr in H;
+           unfold Levels.leq_ulvl, Levels.leq0_ulvl;
+           destruct check_univs => //.
+      all: try (split; by apply levels_declared_uctx).
+      all: now move=> v /H; intros s; depelim s.
     - toProp; right.
       destruct s, s0; cbn in *; try easy.
-      apply/(check_leqb_ulvl_spec_gen _ leqb_correct).
-      * split; now apply levels_declared_uctx.
-      * move: H; rewrite /Levels.leq_ulvl /Levels.leq0_ulvl.
-        unfold valid_cstr, valid0_cstr. destruct check_univs => //.
-        move=> hv v /hv. now constructor.
+      2: toProp; destruct H as [e H]; [by apply (@introP _ _ (eqb_spec _ _))|].
+      all: apply/(check_leqb_ulvl_spec_gen _ leqb_correct).
+      1,3: split; now apply levels_declared_uctx.
+      all: move: H; rewrite /Levels.leq_ulvl /Levels.leq0_ulvl;
+           unfold valid_cstr, valid0_cstr; destruct check_univs => //.
+      all: move=> hv v /hv; now constructor.
   Qed.
 
   Definition check_eqb_univ_spec := check_eqb_univ_spec_gen _ checkb_spec.

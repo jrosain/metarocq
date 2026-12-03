@@ -142,7 +142,11 @@ Definition eq_univ__dec {univ eq_ulvl}
            s s'
   : {@eq_univ_ univ eq_ulvl s s'} + {~@eq_univ_ univ eq_ulvl s s'}.
 Proof.
-  cbv [eq_univ_]; repeat destruct ?; auto. all: destruct pst; auto.
+  cbv [eq_univ_]; repeat destruct ?; auto.
+  destruct (Nat.eq_dec x x0).
+  all: destruct (eq_ulvl_dec (ulvl s) (ulvl s')).
+  2-4: right; intros [e0 e1]; congruence.
+  left; split; auto.
 Defined.
 
 Definition eq_univ_dec {cf ϕ} s s' : {@eq_univ cf ϕ s s'} + {~@eq_univ cf ϕ s s'} := eq_univ__dec eq_ulvl_dec _ _.

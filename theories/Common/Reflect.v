@@ -88,6 +88,7 @@ Definition eq_relevance r r' :=
   match r, r' with
   | Relevant, Relevant => true
   | Irrelevant, Irrelevant => true
+  | RelevanceVar x, RelevanceVar y => x == y
   | _, _ => false
   end.
 
@@ -100,6 +101,15 @@ Next Obligation.
   - cbn. constructor. discriminate.
   - cbn. constructor. discriminate.
   - simpl. now constructor.
+  - simpl. now constructor.
+  - cbn. constructor. discriminate.
+  - cbn. constructor. discriminate.
+  - cbn. constructor. discriminate.
+  - simpl. destruct (x == x0) eqn:e; constructor.
+    * apply f_equal; by apply (@elimP _ _ (eqb_spec x x0)).
+    * intro e'; injection e' => e0.
+      rewrite -not_true_iff_false in e; apply e.
+      by apply (@introP _ _ (eqb_spec x x0)).
 Qed.
 
 Definition eq_aname (na nb : binder_annot name) :=
@@ -455,17 +465,29 @@ Ltac finish_reflect :=
     end);
   constructor; trivial; congruence.
 
-Definition eqb_sorts_decl x y :=
+Definition eqb_bound_names names1 names2 :=
+  (BoundNames.ulvls names1 == BoundNames.ulvls names2) &&
+  (BoundNames.sorts names1 == BoundNames.sorts names2).
+
+#[global, program] Instance reflect_bound_names : ReflectEq BoundNames.t :=
+  {| eqb := eqb_bound_names |}.
+Next Obligation.
+  unfold eqb_bound_names.
+  intros [] []; cbn.
+  finish_reflect.
+Qed.
+
+Definition eqb_univs_decl x y :=
   match x, y with
   | Monomorphic_ctx, Monomorphic_ctx => true
   | Polymorphic_ctx cx, Polymorphic_ctx cy => eqb cx cy
   | _, _ => false
   end.
 
-#[global,program] Instance reflect_universes_decl : ReflectEq ulvls_decl :=
- {| eqb := eqb_sorts_decl |}.
+#[global,program] Instance reflect_universes_decl : ReflectEq univs_decl :=
+ {| eqb := eqb_univs_decl |}.
  Next Obligation.
-   unfold eqb_sorts_decl.
+   unfold eqb_univs_decl.
    intros [] []; finish_reflect.
 Qed.
 
@@ -475,13 +497,16 @@ Definition eqb_allowed_eliminations x y :=
   | IntoPropSProp, IntoPropSProp
   | IntoSetPropSProp, IntoSetPropSProp
   | IntoAny, IntoAny => true
+  | IntoVar x, IntoVar y => x == y
   | _, _ => false
   end.
 
 #[global,program] Instance reflect_allowed_eliminations : ReflectEq allowed_eliminations :=
  {| eqb := eqb_allowed_eliminations |}.
 Next Obligation.
- intros [] []; simpl; constructor; congruence.
+ intros [] []; simpl.
+ all: try (constructor; congruence).
+ finish_reflect.
 Qed.
 
 Local Infix "==?" := eqb (at level 20).
