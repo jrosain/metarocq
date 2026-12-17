@@ -25,7 +25,7 @@ Section print_term.
 
   Definition lookup_ind_decl ind i :=
     match lookup_env Σ ind with
-    | Some (InductiveDecl {| ind_bodies := l; ind_ulvls := uctx |}) =>
+    | Some (InductiveDecl {| ind_bodies := l; ind_univs := uctx |}) =>
       match nth_error l i with
       | Some body => Some body
       | None => None
@@ -141,6 +141,12 @@ Module PrintTermTree.
            MRString.string_of_list string_of_level_expr (LevelExprSet.elements (ulvl s)) ++
           ")")%bs
        else "Type"
+    | sVar x =>
+      if with_universes then
+        ("SVar(" ++ MRString.string_of_nat x ++ ", " ++
+           MRString.string_of_list string_of_level_expr (LevelExprSet.elements (ulvl s)) ++
+          ")")%bs
+       else ("SVar(" ++ MRString.string_of_nat x ++ ")")%bs
     end.
 
   (* TODO: SPROP: we ignore relevance on printing, maybe add print config? *)
@@ -174,25 +180,24 @@ Module PrintTermTree.
                       print_term (na' :: Γ) true body)
   | tApp f l =>
     parens top (print_term Γ false f ^ " " ^ print_list (print_term Γ false) " " l)
-  | tConst c u => string_of_kername c ^ print_universe_instance u
+  | tConst c u => string_of_kername c ^ print_instance u
   | tInd (mkInd i k) u =>
     match lookup_ind_decl Σ i k with
-    | Some oib => oib.(ind_name) ^ print_universe_instance u
-    | None =>
-      "UnboundInd(" ^ string_of_inductive (mkInd i k) ^ "," ^ string_of_universe_instance u ^ ")"
+    | Some oib => oib.(ind_name) ^ print_instance u
+    | None => "UnboundInd(" ^ string_of_inductive (mkInd i k) ^ "," ^ string_of_instance u ^ ")"
     end
   | tConstruct (mkInd i k as ind) l u =>
     match lookup_ind_decl Σ i k with
     | Some oib =>
       match nth_error oib.(ind_ctors) l with
-      | Some cb => cb.(cstr_name) ^ print_universe_instance u
+      | Some cb => cb.(cstr_name) ^ print_instance u
       | None =>
         "UnboundConstruct(" ^ string_of_inductive ind ^ "," ^ string_of_nat l ^ ","
-                            ^ string_of_universe_instance u ^ ")"
+                            ^ string_of_instance u ^ ")"
       end
     | None =>
       "UnboundConstruct(" ^ string_of_inductive ind ^ "," ^ string_of_nat l ^ ","
-                          ^ string_of_universe_instance u ^ ")"
+                          ^ string_of_instance u ^ ")"
     end
   | tCase {| ci_ind := mkInd mind i as ind; ci_npar := pars |} p t brs =>
     match lookup_ind_decl Σ mind i with
@@ -304,7 +309,7 @@ Module PrintTermTree.
   Definition universes_decl_of_universes_entry e :=
     match e with
     | Monomorphic_entry ctx => Monomorphic_ctx
-    | Polymorphic_entry uctx => Polymorphic_ctx (fst uctx, snd (snd uctx))
+    | Polymorphic_entry uctx => Polymorphic_ctx (UContext.names uctx, UContext.ulvl_cst uctx)
     end.
 
   Definition print_recursivity_kind k :=
@@ -315,7 +320,7 @@ Module PrintTermTree.
     end.
 
   Definition print_mib Σ with_universes (short : bool) (mib : mutual_inductive_body) : t :=
-    let Σ' := (Σ, mib.(ind_ulvls)) in
+    let Σ' := (Σ, mib.(ind_univs)) in
     let names := fresh_names Σ' [] (arities_context mib.(ind_bodies)) in
       (print_recursivity_kind mib.(ind_finite) ^ " " ^
       print_list (print_one_ind Σ' with_universes short names mib) (nl ^ "with ") mib.(ind_bodies) ^ "." ^ nl).
@@ -343,7 +348,7 @@ Module PrintTermTree.
         let Σ := {| Env.ulvls := univs; declarations := Σ; retroknowledge := retro |} in
         print_env_aux with_universes short n Σ (print_mib Σ with_universes short mib ^ acc)
       | (kn, ConstantDecl cb) :: Σ =>
-        let Σ' := ({| Env.ulvls := univs; declarations := Σ; retroknowledge := retro |}, cb.(cst_ulvls)) in
+        let Σ' := ({| Env.ulvls := univs; declarations := Σ; retroknowledge := retro |}, cb.(cst_univs)) in
         print_env_aux with_universes short n Σ'.1
           ((match cb.(cst_body) with
             | Some _ => "Definition "

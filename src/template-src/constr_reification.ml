@@ -9,6 +9,7 @@ struct
   type quoted_bool = Constr.t (* of type bool *)
   type quoted_name = Constr.t (* of type BasicAst.name *)
   type quoted_aname = Constr.t (* of type BasicAst.aname (names with relevance) *)
+  type quoted_bound_names = Constr.t (* of type Universes.BoundNames.t *)
   type quoted_relevance = Constr.t (* of type BasicAst.relevance *)
   type quoted_univ = Constr.t (* of type Universes.Universe.t *)
   type quoted_cast_kind = Constr.t  (* of type Ast.cast_kind *)
@@ -22,9 +23,10 @@ struct
 
   type quoted_sort_quality_or_set = Constr.t (* of type Ast.sort_family *)
   type quoted_constraint_type = Constr.t (* of type Universes.constraint_type *)
-  type quoted_univ_constraint = Constr.t (* of type Universes.univ_constraint *)
-  type quoted_univ_constraints = Constr.t (* of type Universes.constraints *)
+  type quoted_ulvl_constraint = Constr.t (* of type Universes.univ_constraint *)
+  type quoted_ulvl_constraints = Constr.t (* of type Universes.constraints *)
   type quoted_ulvl = Constr.t (* of type Levels.UnivLvl.t *)
+  type quoted_sort = Constr.t (* of type Sorts.Sort.t *)
 
   type quoted_univ_level = Constr.t (* of type Levels.Level.t *)
   type quoted_univ_level_instance = Constr.t (* of type Levels.LevelInstance.t *)
@@ -33,9 +35,9 @@ struct
   type quoted_univ_contextset = Constr.t (* of type Levels.ContextSet.t *)
   type quoted_abstract_univ_context = Constr.t (* of type Levels.AUContext.t *)
   type quoted_variance = Constr.t (* of type Levels.Variance.t *)
-  type quoted_ulvls_decl = Constr.t (* of type Levels.ulvls_decl *)
+  type quoted_univs_decl = Constr.t (* of type Universes.univs_decl *)
 
-  type quoted_ulvls_entry = Constr.t (* of type Universes.ulvls_entry *)
+  type quoted_univs_entry = Constr.t (* of type Universes.univs_entry *)
   type quoted_ind_entry = quoted_ident * t * quoted_ident list * t list
   type quoted_definition_entry = Constr.t (* of type Ast.definition_entry *)
   type quoted_parameter_entry = Constr.t (* of type Ast.parameter_entry *)

@@ -1,7 +1,7 @@
 (* Distributed under the terms of the MIT license. *)
 From Equations Require Import Equations.
 From MetaRocq.Utils Require Import utils.
-From MetaRocq.Common Require Export Environment EnvironmentTyping Universes BasicAst.
+From MetaRocq.Common Require Export Environment EnvironmentTyping Universes BasicAst Reflect.
 (* For primitive integers and floats  *)
 From Stdlib Require Uint63 Floats.PrimFloat Floats.SpecFloat PArray PrimString.
 From Stdlib Require Import ssreflect Morphisms.
@@ -56,7 +56,7 @@ Proof. ltac:(Equations.Prop.Tactics.eqdec_proof). Qed.
 
 Definition string_of_predicate {term} (f : term -> string) (p : predicate term) :=
   "(" ^ "(" ^ String.concat "," (map f (pparams p)) ^ ")"
-  ^ "," ^ string_of_universe_instance (puinst p)
+  ^ "," ^ string_of_instance (puinst p)
   ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name) (pcontext p)) ^ ")"
   ^ "," ^ f (preturn p) ^ ")".
 
@@ -567,7 +567,7 @@ Fixpoint noccur_between k n (t : term) : bool :=
   match c with
   | tRel _ | tVar _ => c
   | tInt _ | tFloat _ | tString _ => c
-  | tArray u' arr def ty => tArray (subst_instance_univ_lvl u u') (List.map (subst_instance_constr u) arr)
+  | tArray u' arr def ty => tArray (subst_instance_ulvl u u') (List.map (subst_instance_constr u) arr)
     (subst_instance_constr u def) (subst_instance_constr u ty)
   | tEvar ev args => tEvar ev (List.map (subst_instance_constr u) args)
   | tUniv s => tUniv (subst_instance_univ u s)
@@ -617,6 +617,30 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
     forallb (test_def (closedu k) (closedu k)) mfix
   | tArray u arr def ty =>
     closedu_univ_lvl k u && forallb (closedu k) arr && closedu k def && closedu k ty
+  | _ => true
+  end.
+
+Fixpoint closeds (k : nat) (t : term) : bool :=
+  match t with
+  | tUniv univ => closeds_univ k univ
+  | tInd _ u => closeds_instance k u
+  | tConstruct _ _ u => closeds_instance k u
+  | tConst _ u => closeds_instance k u
+  | tRel _ => true
+  | tEvar ev args => forallb (closeds k) args
+  | tLambda _ T M | tProd _ T M => closeds k T && closeds k M
+  | tApp u v => closeds k u && forallb (closeds k) v
+  | tCast c kind t => closeds k c && closeds k t
+  | tLetIn na b t b' => closeds k b && closeds k t && closeds k b'
+  | tCase ind p c brs =>
+    let p' := test_predicate (closeds_instance k) (closeds k) (closeds k) p in
+    let brs' := forallb (test_branch (closeds k)) brs in
+    p' && closeds k c && brs'
+  | tProj p c => closeds k c
+  | tFix mfix idx | tCoFix mfix idx =>
+    forallb (test_def (closeds k) (closeds k)) mfix
+  | tArray u arr def ty =>
+    forallb (closeds k) arr && closeds k def && closeds k ty
   | _ => true
   end.
 
@@ -708,12 +732,12 @@ Definition isLambda t :=
 
 Record parameter_entry := {
   parameter_entry_type      : term;
-  parameter_entry_ulvls : ulvls_entry }.
+  parameter_entry_ulvls : univs_entry }.
 
 Record definition_entry := {
   definition_entry_type      : option term;
   definition_entry_body      : term;
-  definition_entry_ulvls : ulvls_entry;
+  definition_entry_ulvls : univs_entry;
   definition_entry_opaque    : bool }.
 
 
@@ -755,7 +779,7 @@ Record mutual_inductive_entry := {
   mind_entry_finite    : recursivity_kind;
   mind_entry_params    : context;
   mind_entry_inds      : list one_inductive_entry;
-  mind_entry_ulvls : ulvls_entry;
+  mind_entry_ulvls : univs_entry;
   mind_entry_template : bool; (* template polymorphism *)
   mind_entry_variance  : option (list (option Variance.t));
   mind_entry_private   : option bool
@@ -779,7 +803,7 @@ Qed.
 
 Definition ind_predicate_context ind mdecl idecl : context :=
   let ictx := (expand_lets_ctx mdecl.(ind_params) idecl.(ind_indices)) in
-  let indty := mkApps (tInd ind (Instance.of_level_instance (abstract_instance mdecl.(ind_ulvls))))
+  let indty := mkApps (tInd ind (Instance.of_level_instance (abstract_instance mdecl.(ind_univs))))
     (to_extended_list (smash_context [] mdecl.(ind_params) ,,, ictx)) in
   let inddecl :=
     {| decl_name :=
@@ -802,7 +826,7 @@ Definition case_predicate_context ind mdecl idecl p : context :=
 
 Definition cstr_branch_context ind mdecl cdecl : context :=
   expand_lets_ctx mdecl.(ind_params)
-    (subst_context (inds (inductive_mind ind) (abstract_instance mdecl.(ind_ulvls))
+    (subst_context (inds (inductive_mind ind) (abstract_instance mdecl.(ind_univs))
         mdecl.(ind_bodies)) #|mdecl.(ind_params)|
       cdecl.(cstr_args)).
 

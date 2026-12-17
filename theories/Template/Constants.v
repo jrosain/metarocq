@@ -134,20 +134,20 @@ Register MetaRocq.Common.Levels.Variance.Irrelevant as metarocq.ast.variance.Irr
 Register MetaRocq.Common.Levels.Variance.Covariant as metarocq.ast.variance.Covariant.
 Register MetaRocq.Common.Levels.Variance.Invariant as metarocq.ast.variance.Invariant.
 
-Register MetaRocq.Common.Levels.ulvls_decl as metarocq.ast.ulvls_decl.
-Register MetaRocq.Common.Levels.Monomorphic_ctx as metarocq.ast.Monomorphic_ctx.
-Register MetaRocq.Common.Levels.Polymorphic_ctx as metarocq.ast.Polymorphic_ctx.
+Register MetaRocq.Common.Universes.univs_decl as metarocq.ast.univs_decl.
+Register MetaRocq.Common.Universes.Monomorphic_ctx as metarocq.ast.Monomorphic_ctx.
+Register MetaRocq.Common.Universes.Polymorphic_ctx as metarocq.ast.Polymorphic_ctx.
 
 Register MetaRocq.Common.Levels.UnivConstraintSet.t_ as metarocq.ast.UnivConstraintSet.t_.
 Register MetaRocq.Common.Levels.UnivConstraintSet.empty as metarocq.ast.UnivConstraintSet.empty.
 Register MetaRocq.Common.Levels.UnivConstraintSet.add as metarocq.ast.UnivConstraintSet.add.
 Register MetaRocq.Common.Levels.UnivConstraintSet.elements as metarocq.ast.UnivConstraintSet.elements.
 
-Register MetaRocq.Common.Levels.UContext.t as metarocq.ast.UContext.t.
-Register MetaRocq.Common.Levels.UContext.make' as metarocq.ast.UContext.make'.
-Register MetaRocq.Common.Levels.UContext.make as metarocq.ast.UContext.make.
-Register MetaRocq.Common.Levels.AUContext.t as metarocq.ast.AUContext.t.
-Register MetaRocq.Common.Levels.AUContext.make as metarocq.ast.AUContext.make.
+Register MetaRocq.Common.Universes.UContext.t as metarocq.ast.UContext.t.
+Register MetaRocq.Common.Universes.UContext.make' as metarocq.ast.UContext.make'.
+Register MetaRocq.Common.Universes.UContext.make as metarocq.ast.UContext.make.
+Register MetaRocq.Common.Universes.AUContext.t as metarocq.ast.AUContext.t.
+Register MetaRocq.Common.Universes.AUContext.make as metarocq.ast.AUContext.make.
 
 Register MetaRocq.Common.Levels.LevelSet.t_ as metarocq.ast.LevelSet.t.
 Register MetaRocq.Common.Levels.LevelSet.elements as metarocq.ast.LevelSet.elements.

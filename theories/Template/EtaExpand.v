@@ -191,7 +191,7 @@ End Eta.
 
 Definition eta_global_decl Σ cb :=
   {| cst_type := eta_expand Σ [] cb.(cst_type) ;
-     cst_ulvls := cb.(cst_ulvls) ;
+     cst_univs := cb.(cst_univs) ;
      cst_body := match cb.(cst_body) with
                 | Some b => Some (eta_expand Σ [] b)
                 | None => None
@@ -246,7 +246,7 @@ Definition eta_minductive_decl Σ mdecl :=
      ind_params := eta_context Σ 0 mdecl.(ind_params);
      ind_npars := mdecl.(ind_npars);
      ind_bodies := map (eta_inductive_decl Σ mdecl) mdecl.(ind_bodies);
-     ind_ulvls := mdecl.(ind_ulvls);
+     ind_univs := mdecl.(ind_univs);
      ind_variance := mdecl.(ind_variance); |}.
 
 Definition eta_global_declaration (Σ : GlobalEnvMap.t) decl : global_decl :=
@@ -1581,7 +1581,7 @@ Qed.
 
 Existing Class Typing.wf_ext.
 
-Definition global_env_ext_map := GlobalEnvMap.t × ulvls_decl.
+Definition global_env_ext_map := GlobalEnvMap.t × univs_decl.
 
 Definition global_env_ext_map_global_env_map (Σgext : global_env_ext_map) : GlobalEnvMap.t := Σgext.1.
 

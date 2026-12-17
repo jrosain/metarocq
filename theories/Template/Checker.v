@@ -104,7 +104,7 @@ Section Lookups.
   Definition polymorphic_constraints u :=
     match u with
     | Monomorphic_ctx => UnivConstraintSet.empty
-    | Polymorphic_ctx ctx => (AUContext.repr ctx).2.2
+    | Polymorphic_ctx ctx => UContext.ulvl_cst (AUContext.repr ctx)
     end.
 
   Definition lookup_constant_type cst u :=
@@ -135,7 +135,7 @@ Section Lookups.
   Definition lookup_ind_type_cstrs ind i (u : Instance.t) :=
     res <- lookup_ind_decl ind i ;;
     let '(mib, body) := res in
-    let uctx := mib.(ind_ulvls) in
+    let uctx := mib.(ind_univs) in
     let cstrs := polymorphic_constraints uctx in
     ret (subst_instance u body.(ind_type), subst_instance_cstrs u cstrs).
 
@@ -155,7 +155,7 @@ Section Lookups.
   Definition lookup_constructor_type_cstrs ind i k u :=
     res <- lookup_constructor_decl ind i k ;;
     let '(mib, cdecl) := res in
-    let cstrs := polymorphic_constraints mib.(ind_ulvls) in
+    let cstrs := polymorphic_constraints mib.(ind_univs) in
     ret (subst0 (inds ind u mib.(ind_bodies)) (subst_instance u cdecl.(cstr_type)),
         subst_instance_cstrs u cstrs).
 End Lookups.

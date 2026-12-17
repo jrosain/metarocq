@@ -18,8 +18,10 @@ struct
   type quoted_bool = bool
   type quoted_name = BasicAst.name
   type quoted_aname = BasicAst.aname
+  type quoted_bound_names = Universes0.BoundNames.t
   type quoted_relevance = BasicAst.relevance
   type quoted_ulvl = Levels.UnivLvl.t
+  type quoted_sort = Sorts0.Sort.t
   type quoted_univ = Universes0.Universe.t
   type quoted_cast_kind = cast_kind
   type quoted_kernel_name = Kernames.kername
@@ -29,17 +31,18 @@ struct
 
   type quoted_sort_quality_or_set = Universes0.allowed_eliminations
   type quoted_constraint_type = UnivConstraintType.ConstraintType.t
-  type quoted_univ_constraint = Levels.UnivConstraint.t
-  type quoted_univ_constraints = Levels.UnivConstraintSet.t
+  type quoted_ulvl_constraint = Levels.UnivConstraint.t
+  type quoted_ulvl_constraints = Levels.UnivConstraintSet.t
   type quoted_univ_level = Levels.Level.t
   type quoted_univ_level_instance = Levels.LevelInstance.t
-  type quoted_univ_instance = Levels.Instance.t
-  type quoted_univ_context = Levels.UContext.t
+  type quoted_ulvl_instance = Levels.UnivLvl.t list
+  type quoted_univ_instance = Universes0.Instance.t
+  type quoted_univ_context = Universes0.UContext.t
   type quoted_univ_contextset = Levels.ContextSet.t
-  type quoted_abstract_univ_context = Levels.AUContext.t
+  type quoted_abstract_univ_context = Universes0.AUContext.t
   type quoted_variance = Levels.Variance.t
-  type quoted_ulvls_decl = Levels.ulvls_decl
-  type quoted_ulvls_entry = Universes0.ulvls_entry
+  type quoted_univs_decl = Universes0.univs_decl
+  type quoted_univs_entry = Universes0.univs_entry
 
   type quoted_ind_entry = quoted_ident * t * quoted_ident list * t list
   type quoted_definition_entry = Ast0.definition_entry
@@ -168,7 +171,7 @@ struct
 
   let ulvl_of_level = Levels.UnivLvl.of_level
 
-  let quote_univ_constraint ((l, ct, r) : Univ.univ_constraint) : quoted_univ_constraint =
+  let quote_ulvl_constraint ((l, ct, r) : Univ.univ_constraint) : quoted_ulvl_constraint =
     let ql = quote_level l in
     let qr = quote_level r in
     let ul = ulvl_of_level ql in
@@ -179,38 +182,36 @@ struct
     | Univ.Le -> ((ul, Le), ur)
     | Univ.Eq -> ((ul, Eq), ur)
 
-  let quote_univ_level = quote_level
+  let quote_sort s : quoted_sort =
+    let open Sorts.Quality in
+    match s with
+    | QConstant QType -> Sorts0.Sort.Coq_sType
+    | QConstant QProp -> Sorts0.Sort.Coq_sProp
+    | QConstant QSProp -> Sorts0.Sort.Coq_sSProp
+    | QVar x ->
+       match Sorts.QVar.var_index x with
+       | Some n -> Sorts0.Sort.Coq_sVar (quote_int n)
+       | None -> CErrors.anomaly Pp.(str "Unexpected sort.")
 
-  let quote_univ_level_instance (i : UVars.Instance.t) : quoted_univ_level_instance =
-    let qarr, uarr = UVars.Instance.to_array i in
-    let () = if not (CArray.is_empty qarr) then
-        CErrors.user_err Pp.(str "Quoting sort polymorphic instances not yet supported.")
-    in
-    (* we assume that valid instances do not contain [Prop] or [SProp] *)
-    try CArray.map_to_list quote_level uarr
-    with e -> assert false
-
-
-  let quote_universe_instance us : quoted_univ_instance =
-    List.map quote_ulvl us
+  let quote_ulvl_instance us : quoted_univ_instance =
+    { ulvls = List.map quote_ulvl us
+    ; sorts = [] }
 
   let quote_univ_instance (i : UVars.Instance.t) : quoted_univ_instance =
     let qarr, uarr = UVars.Instance.to_array i in
-    let () = if not (CArray.is_empty qarr) then
-        CErrors.user_err Pp.(str "Quoting sort polymorphic instances not yet supported.")
-    in
     (* we assume that valid instances do not contain [Prop] or [SProp] *)
-    try CArray.map_to_list (ulvl_of_level $ quote_level) uarr
+    try { ulvls=CArray.map_to_list (ulvl_of_level $ quote_level) uarr
+        ; sorts=CArray.map_to_list quote_sort qarr }
     with e -> assert false
 
    (* (Prop, Le | Lt, l),  (Prop, Eq, Prop) -- trivial, (l, c, Prop)  -- unsatisfiable  *)
-  let rec constraints_ (cs : Univ.univ_constraint list) : quoted_univ_constraint list =
+  let rec constraints_ (cs : Univ.univ_constraint list) : quoted_ulvl_constraint list =
     match cs with
     | [] -> []
     | (l, ct, l') :: cs' ->
-      quote_univ_constraint (l,ct,l') :: constraints_ cs'
+      quote_ulvl_constraint (l,ct,l') :: constraints_ cs'
 
-  let quote_univ_constraints (c : Univ.Constraints.t) : quoted_univ_constraints =
+  let quote_ulvl_constraints (c : Univ.Constraints.t) : quoted_ulvl_constraints =
     let l = constraints_ (Univ.Constraints.elements c) in
     Levels.UnivConstraintSet.(List.fold_right add l empty)
 
@@ -220,29 +221,26 @@ struct
     | Covariant -> Levels.Variance.Covariant
     | Invariant -> Levels.Variance.Invariant
 
+  let quote_bound_names (names : UVars.bound_names) : quoted_bound_names =
+    { ulvls = CArray.map_to_list quote_name names.quals
+    ; sorts = CArray.map_to_list quote_name names.univs }
+
   let quote_univ_context (uctx : UVars.UContext.t) : quoted_univ_context =
-    let { UVars.quals = qarr; UVars.univs = uarr} = (UVars.UContext.names uctx) in
-    let () = if not (CArray.is_empty qarr) then
-        CErrors.user_err Pp.(str "Quoting sort polymorphic ucontext not yet supported.")
-    in
-    let names = CArray.map_to_list quote_name uarr  in
-    let levels = UVars.UContext.instance uctx  in
+    let (qinst, uinst) = UVars.Instance.to_array @@ UVars.UContext.instance uctx  in
     let constraints = UVars.UContext.constraints uctx in
-    (names, (quote_univ_level_instance levels, quote_univ_constraints constraints))
+    { names=quote_bound_names (UVars.UContext.names uctx)
+    ; lvl_inst=CArray.map_to_list quote_level uinst
+    ; sort_inst=CArray.map_to_list quote_sort qinst
+    ; ulvl_cst=quote_ulvl_constraints constraints}
 
   let quote_univ_contextset (uctx : Univ.ContextSet.t) : quoted_univ_contextset =
     let levels = List.map quote_level (Univ.Level.Set.elements (Univ.ContextSet.levels uctx)) in
     let constraints = Univ.ContextSet.constraints uctx in
-    (Levels.LevelSetProp.of_list levels, quote_univ_constraints constraints)
+    (Levels.LevelSetProp.of_list levels, quote_ulvl_constraints constraints)
 
   let quote_abstract_univ_context uctx : quoted_abstract_univ_context =
-    let {UVars.quals = qnames; UVars.univs = unames} = UVars.AbstractContext.names uctx in
-    let () = if not (CArray.is_empty qnames) then
-        CErrors.user_err Pp.(str "Quoting sort polymorphic abstract universe context not yet supported.")
-    in
-    let levels = CArray.map_to_list quote_name unames in
     let constraints = UVars.UContext.constraints (UVars.AbstractContext.repr uctx) in
-    (levels, quote_univ_constraints constraints)
+    (quote_bound_names (UVars.AbstractContext.names uctx), quote_ulvl_constraints constraints)
 
   let quote_context_decl na b t =
     { decl_name = na;
@@ -320,8 +318,8 @@ struct
   let mkProj p c = Coq_tProj (p,c)
 
 
-  let mkMonomorphic_ctx () = Levels.Monomorphic_ctx
-  let mkPolymorphic_ctx tm = Levels.Polymorphic_ctx tm
+  let mkMonomorphic_ctx () = Universes0.Monomorphic_ctx
+  let mkPolymorphic_ctx tm = Universes0.Polymorphic_ctx tm
 
   let mk_one_inductive_body (id, indices, sort, ty, kel, ctrs, projs, relevance) =
     let ctrs = List.map (fun (name, args, indices, ty, arity) ->
@@ -343,10 +341,10 @@ struct
   let mk_mutual_inductive_body finite npars params inds uctx variance =
     {ind_finite = finite;
      ind_npars = npars; ind_params = params; ind_bodies = inds;
-     ind_ulvls = uctx; ind_variance = variance}
+     ind_univs = uctx; ind_variance = variance}
 
   let mk_constant_body ty tm uctx rel =
-    {cst_type = ty; cst_body = tm; cst_ulvls = uctx; cst_relevance = rel}
+    {cst_type = ty; cst_body = tm; cst_univs = uctx; cst_relevance = rel}
 
   let mk_inductive_decl bdy = InductiveDecl bdy
 

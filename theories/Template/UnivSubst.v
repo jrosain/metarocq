@@ -77,18 +77,18 @@ Proof.
 Qed.
 
 Lemma closedu_subst_instance u t
-  : closedu 0 t -> subst_instance u t = t.
+  : closedu 0 t -> closeds 0 t -> subst_instance u t = t.
 Proof.
   unfold subst_instance; cbn.
-  induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
+  induction t in |- * using term_forall_list_ind; simpl; auto; intros H' H'';
     rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def, ?length_map,
                ?map_predicate_map_predicate, ?map_branch_map_branch;
     try f_equal; eauto with substu; unfold test_def, test_predicate in *;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all; eauto with substu)].
 Qed.
 
-Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) t :
-  closedu #|u| t -> closedu 0 (subst_instance u t).
+Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) (Hcl' : closeds_instance 0 u) t :
+  closedu #|Instance.ulvls u| t -> closedu #|Instance.sorts u| t -> closedu 0 (subst_instance u t).
 Proof.
   induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
     rewrite -> ?map_map_compose, ?compose_on_snd, ?compose_map_def, ?length_map, ?forallb_map,

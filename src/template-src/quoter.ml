@@ -107,32 +107,33 @@ sig
   val quote_float64 : Float64.t -> quoted_float64
   val quote_pstring : Pstring.t -> quoted_pstring
 
-  val quote_univ_constraint : Univ.univ_constraint -> quoted_univ_constraint
-  val quote_univ_level : Univ.Level.t -> quoted_univ_level
+  val quote_ulvl_constraint : Univ.univ_constraint -> quoted_ulvl_constraint
+  val quote_level : Univ.Level.t -> quoted_univ_level
+  val quote_ulvl : Univ.Universe.t -> quoted_ulvl
   val quote_univ_instance : UVars.Instance.t -> quoted_univ_instance
   (* An instance of algebraic universes, e.g. inferred for a template
      polymorphic inductive type. *)
-  val quote_universe_instance : Univ.Universe.t list -> quoted_univ_instance
-  val quote_univ_constraints : Univ.Constraints.t -> quoted_univ_constraints
+  val quote_ulvl_instance : Univ.Universe.t list -> quoted_univ_instance
+  val quote_ulvl_constraints : Univ.Constraints.t -> quoted_ulvl_constraints
   val quote_univ_context : UVars.UContext.t -> quoted_univ_context
   val quote_univ_contextset : Univ.ContextSet.t -> quoted_univ_contextset
   val quote_variance : UVars.Variance.t -> quoted_variance
   val quote_abstract_univ_context : UVars.AbstractContext.t -> quoted_abstract_univ_context
 
-  val mkMonomorphic_entry : quoted_univ_contextset -> quoted_ulvls_entry
-  val mkPolymorphic_entry : quoted_univ_context -> quoted_ulvls_entry
+  val mkMonomorphic_entry : quoted_univ_contextset -> quoted_univs_entry
+  val mkPolymorphic_entry : quoted_univ_context -> quoted_univs_entry
 
-  val mkMonomorphic_ctx : unit -> quoted_ulvls_decl
-  val mkPolymorphic_ctx : quoted_abstract_univ_context -> quoted_ulvls_decl
+  val mkMonomorphic_ctx : unit -> quoted_univs_decl
+  val mkPolymorphic_ctx : quoted_abstract_univ_context -> quoted_univs_decl
 
   val quote_mind_finiteness : Declarations.recursivity_kind -> quoted_mind_finiteness
   val quote_mutual_inductive_entry :
     quoted_mind_finiteness * quoted_context (* params *) * quoted_ind_entry list *
-    quoted_ulvls_entry * quoted_variance option list option ->
+    quoted_univs_entry * quoted_variance option list option ->
     quoted_mind_entry
 
-  val quote_definition_entry : t option -> t -> quoted_ulvls_entry -> quoted_definition_entry
-  val quote_parameter_entry : t -> quoted_ulvls_entry -> quoted_parameter_entry
+  val quote_definition_entry : t option -> t -> quoted_univs_entry -> quoted_definition_entry
+  val quote_parameter_entry : t -> quoted_univs_entry -> quoted_parameter_entry
   val quote_constant_entry : (quoted_definition_entry, quoted_parameter_entry) sum -> quoted_constant_entry
 
   (* val quote_entry : (quoted_constant_entry, quoted_mind_entry) sum option > quoted_entry *)
@@ -159,11 +160,11 @@ sig
     -> quoted_int (* number of params (no lets) *)
     -> quoted_context (* parameters context with lets *)
     -> quoted_one_inductive_body list
-    -> quoted_ulvls_decl
+    -> quoted_univs_decl
     -> quoted_variance list option
     -> quoted_mutual_inductive_body
 
-  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_ulvls_decl -> quoted_relevance -> quoted_constant_body
+  val mk_constant_body : t (* type *) -> t option (* body *) -> quoted_univs_decl -> quoted_relevance -> quoted_constant_body
 
   val mk_inductive_decl : quoted_mutual_inductive_body -> quoted_global_decl
 
@@ -355,7 +356,7 @@ struct
       match mib.Declarations.mind_template with
       | None -> Q.quote_univ_instance pu
       | Some templ ->
-        Q.quote_universe_instance (template_instance (snd env) sigma templ mib args)
+        Q.quote_ulvl_instance (template_instance (snd env) sigma templ mib args)
     in
     let quote_ind acc env sigma mind pu args =
       let mib = Environ.lookup_mind (fst mind) (snd env) in
@@ -514,7 +515,7 @@ struct
         let def', acc = quote_term acc env sigma def in
         let ty', acc = quote_term acc env sigma ty in
         let acc, arr' = CArray.fold_left_map (fun acc t -> let t', acc = quote_term acc env sigma t in acc, t') acc ar in
-        Q.mkArray (Q.ulvl_of_level (Q.quote_univ_level u)) arr' ~default:def' ~ty:ty', acc
+        Q.mkArray (Q.ulvl_of_level (Q.quote_level u)) arr' ~default:def' ~ty:ty', acc
       in
       aux acc env trm
     and quote_recdecl (acc : 'a) env sigma b (ns,ts,ds) =

@@ -17,6 +17,7 @@ struct
   type quoted_bool = bool
   type quoted_name = name
   type quoted_aname = name binder_annot
+  type quoted_bound_names = Universes0.BoundNames.t
   type quoted_relevance = relevance
   type quoted_univ = Universes0.Universe.t
   type quoted_cast_kind = cast_kind
@@ -26,19 +27,20 @@ struct
   type quoted_global_reference = global_reference
 
   type quoted_ulvl = Levels.UnivLvl.t
+  type quoted_sort = Sorts0.Sort.t
   type quoted_sort_quality_or_set = Universes0.allowed_eliminations
   type quoted_constraint_type = UnivConstraintType.ConstraintType.t
-  type quoted_univ_constraint = Levels.UnivConstraint.t
-  type quoted_univ_constraints = Levels.UnivConstraintSet.t
+  type quoted_ulvl_constraint = Levels.UnivConstraint.t
+  type quoted_ulvl_constraints = Levels.UnivConstraintSet.t
   type quoted_univ_level = Levels.Level.t
   type quoted_univ_level_instance = Levels.LevelInstance.t
-  type quoted_univ_instance = Levels.Instance.t
-  type quoted_univ_context = Levels.UContext.t
+  type quoted_univ_instance = Universes0.Instance.t
+  type quoted_univ_context = Universes0.UContext.t
   type quoted_univ_contextset = Levels.ContextSet.t
-  type quoted_abstract_univ_context = Levels.AUContext.t
+  type quoted_abstract_univ_context = Universes0.AUContext.t
   type quoted_variance = Levels.Variance.t
-  type quoted_ulvls_decl = Levels.ulvls_decl
-  type quoted_ulvls_entry = Universes0.ulvls_entry
+  type quoted_univs_decl = Universes0.univs_decl
+  type quoted_univs_entry = Universes0.univs_entry
 
   type quoted_ind_entry = quoted_ident * t * quoted_ident list * t list
   type quoted_definition_entry = Ast0.definition_entry
@@ -222,6 +224,13 @@ struct
     let u = List.fold_left Univ.Universe.sup (List.hd l) (List.tl l) in
     u
 
+  let unquote_sort (s : Sorts0.Sort.t) =
+    match s with
+    | Sorts0.Sort.Coq_sSProp -> Sorts.Quality.qsprop
+    | Sorts0.Sort.Coq_sProp -> Sorts.Quality.qprop
+    | Sorts0.Sort.Coq_sType -> Sorts.Quality.qtype
+    | Sorts0.Sort.Coq_sVar n -> Sorts.Quality.var (unquote_int n)
+
   let unquote_univ evm trm =
     match Universes0.Universe.s trm with
     | Sorts0.Sort.Coq_sSProp -> evm, Sorts.sprop
@@ -237,8 +246,12 @@ struct
     | None -> CErrors.user_err Pp.(str"universe_to_level: not a level " ++ Univ.Universe.pr Univ.Level.raw_pr u)
 
 
-  let unquote_universe_instance(evm: Evd.evar_map) (l: quoted_univ_instance): Evd.evar_map * UVars.Instance.t
-  = (evm,  UVars.Instance.of_array ([||], Array.of_list (List.map (universe_to_level $ unquote_ulvl) l))) (* FIXME: algebraics *)
+  let unquote_universe_instance(evm: Evd.evar_map) (i: quoted_univ_instance): Evd.evar_map * UVars.Instance.t =
+    (evm,
+     UVars.Instance.of_array
+       (Array.of_list (List.map unquote_sort (Universes0.Instance.sorts i)),
+        Array.of_list (List.map (universe_to_level $ unquote_ulvl) (Universes0.Instance.ulvls i)))
+    ) (* FIXME: algebraics *)
 
   let unquote_ulvl evm trm = evm, unquote_ulvl trm
 

@@ -241,16 +241,15 @@ struct
     | Le -> Lazy.force tunivLe
     | Eq -> Lazy.force tunivEq
 
-  let quote_univ_constraint ((l1, ct, l2) : Univ.univ_constraint) =
+  let quote_ulvl_constraint ((l1, ct, l2) : Univ.univ_constraint) =
     let l1 = quote_level l1 in
     let l2 = quote_level l2 in
     let u1 = if ct == Lt then constr_mkApp (tsucc, [| ulvl_of_level l1 |]) else ulvl_of_level l1 in
     let ct = quote_constraint_type ct in
     constr_mkApp (tmake_univ_constraint, [| u1; ct; ulvl_of_level l2 |])
 
-  let quote_univ_level u = quote_level u
   (* todo : can be deduced from quote_level, hence shoud be in the Reify module *)
-  let quote_universe_instance us =
+  let quote_ulvl_instance us =
     to_coq_listl tulvl (List.map quote_ulvl us)
 
   let quote_univ_instance u =
@@ -278,9 +277,9 @@ struct
     match cs with
     | [] -> []
     | (l, ct, l') :: cs' ->
-      quote_univ_constraint (l,ct,l') :: constraints_ cs'
+      quote_ulvl_constraint (l,ct,l') :: constraints_ cs'
 
-  let quote_univ_constraints const =
+  let quote_ulvl_constraints const =
     let const = Univ.Constraints.elements const in
     List.fold_left (fun tm c ->
         constr_mkApp (tConstraintSetadd, [| c; tm|])
@@ -298,7 +297,7 @@ struct
 
   let quote_univ_contextset uctx =
     let levels' = quote_levelset (ContextSet.levels uctx) in
-    let const' = quote_univ_constraints (ContextSet.constraints uctx) in
+    let const' = quote_ulvl_constraints (ContextSet.constraints uctx) in
     pairl tLevelSet tConstraintSet levels' const'
 
   let quote_univ_context uctx =
@@ -308,7 +307,7 @@ struct
     in
     let idents = to_coq_listl tname (CArray.map_to_list quote_name uarr) in
     let inst' = quote_univ_instance (UVars.UContext.instance uctx) in
-    let const' = quote_univ_constraints (UVars.UContext.constraints uctx) in
+    let const' = quote_ulvl_constraints (UVars.UContext.constraints uctx) in
     let p = constr_mkApp (tUContextmake', [|inst'; const'|]) in
     constr_mkApp (tUContextmake, [|idents; p |])
 
@@ -326,7 +325,7 @@ struct
         CErrors.user_err Pp.(str "Quoting sort polymorphic abstract universe context not yet supported.")
     in
     let idents = to_coq_listl tname (CArray.map_to_list quote_name uarr) in
-    let const' = quote_univ_constraints (UVars.UContext.constraints (UVars.AbstractContext.repr uctx)) in
+    let const' = quote_ulvl_constraints (UVars.UContext.constraints (UVars.AbstractContext.repr uctx)) in
     constr_mkApp (tAUContextmake, [|idents; const'|])
 
   let mkMonomorphic_ctx () = Lazy.force cMonomorphic_ctx
@@ -352,7 +351,7 @@ struct
 
   let quote_ugraph (g : UGraph.t) =
     let inst' = quote_univ_instance UVars.Instance.empty in
-    let const' = quote_univ_constraints (fst (UGraph.constraints_of_universes g)) in
+    let const' = quote_ulvl_constraints (fst (UGraph.constraints_of_universes g)) in
     let uctx = constr_mkApp (tUContextmake, [|inst' ; const'|]) in
     constr_mkApp (tadd_global_constraints, [|Lazy.force tinit_graph; constr_mkApp (cMonomorphic_ctx, [| uctx |])|])
 

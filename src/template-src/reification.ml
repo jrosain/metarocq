@@ -8,8 +8,10 @@ sig
   type quoted_bool
   type quoted_name
   type quoted_aname
+  type quoted_bound_names
   type quoted_relevance
   type quoted_ulvl
+  type quoted_sort
   type quoted_univ
   type quoted_cast_kind
   type quoted_kernel_name
@@ -23,8 +25,8 @@ sig
 
   type quoted_sort_quality_or_set
   type quoted_constraint_type
-  type quoted_univ_constraint
-  type quoted_univ_constraints
+  type quoted_ulvl_constraint
+  type quoted_ulvl_constraints
   type quoted_univ_level
   type quoted_univ_instance
   type quoted_univ_level_instance
@@ -32,9 +34,9 @@ sig
   type quoted_univ_contextset
   type quoted_abstract_univ_context
   type quoted_variance
-  type quoted_ulvls_decl
+  type quoted_univs_decl
 
-  type quoted_ulvls_entry
+  type quoted_univs_entry
   type quoted_ind_entry = quoted_ident * t * quoted_ident list * t list
   type quoted_definition_entry
   type quoted_parameter_entry

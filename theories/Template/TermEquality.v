@@ -9,8 +9,15 @@ From Equations.Prop Require Import DepElim.
 From Equations Require Import Equations.
 Set Equations With UIP.
 
-Definition cmp_ulvl_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) : Instance.t -> Instance.t -> Prop :=
+Definition cmp_ulvl_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) : list UnivLvl.t -> list UnivLvl.t -> Prop :=
   Forall2 cmp_ulvl.
+
+Definition cmp_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) (u u' : Instance.t) : Prop :=
+  Forall2 cmp_ulvl (Instance.ulvls u) (Instance.ulvls u') /\
+  Forall2 eq (Instance.sorts u) (Instance.sorts u').
+
+Lemma Forall2_eq_refl {A} (l : list A) : Forall2 eq l l.
+Proof. induction l as [|x xs IHxs]; easy. Qed.
 
 (** Cumulative inductive types:
 
@@ -88,7 +95,8 @@ Qed.
 Lemma cmp_instance_variance cmp_ulvl pb v u u' :
   RelationClasses.subrelation (cmp_ulvl Conv) (cmp_ulvl pb) ->
   #|v| = #|u| ->
-  cmp_ulvl_instance (cmp_ulvl Conv) u u' -> cmp_ulvl_instance_variance cmp_ulvl pb v u u'.
+  cmp_ulvl_instance (cmp_ulvl Conv) u u' ->
+  cmp_ulvl_instance_variance cmp_ulvl pb v u u'.
 Proof.
   intros Hsub Hlen Hu.
   apply Forall2_triv in Hlen.
@@ -114,8 +122,9 @@ Proof.
     now exfalso.
 Qed.
 
-Definition cmp_global_instance_gen Σ cmp_ulvl pb gr napp :=
-  cmp_opt_variance cmp_ulvl pb (global_variance_gen Σ gr napp).
+Definition cmp_global_instance_gen Σ cmp_ulvl pb gr napp u u' :=
+  cmp_opt_variance cmp_ulvl pb (global_variance_gen Σ gr napp) (Instance.ulvls u) (Instance.ulvls u') /\
+  Forall2 eq (Instance.sorts u) (Instance.sorts u').
 
 Notation cmp_global_instance Σ := (cmp_global_instance_gen (lookup_env Σ)).
 
@@ -126,11 +135,31 @@ Proof.
   intros H x y xy. eapply Forall2_impl; tea; unfold on_rel; auto.
 Qed.
 
+Lemma cmp_instance_impl R R' :
+  RelationClasses.subrelation R R' ->
+  RelationClasses.subrelation (cmp_instance R) (cmp_instance R').
+Proof.
+  intros H x y xy; split.
+  - eapply cmp_ulvl_instance_impl; eauto.
+    apply xy.
+  - apply xy.
+Qed.
+
 Lemma cmp_ulvl_instance_impl' R R' :
   RelationClasses.subrelation R R' ->
   forall u u', cmp_ulvl_instance R u u' -> cmp_ulvl_instance R' u u'.
 Proof.
   intros H x y xy. eapply Forall2_impl; tea; unfold on_rel; auto.
+Qed.
+
+Lemma cmp_instance_impl' R R' :
+  RelationClasses.subrelation R R' ->
+  forall u u', cmp_instance R u u' -> cmp_instance R' u u'.
+Proof.
+  intros H x y xy; split.
+  - eapply cmp_ulvl_instance_impl'; eauto.
+    apply xy.
+  - apply xy.
 Qed.
 
 Lemma cmp_ulvl_instance_variance_impl R R' pb pb' v :
@@ -224,7 +253,7 @@ Inductive eq_term_upto_univ_napp Σ
     eq_term_upto_univ_napp Σ cmp_ulvl cmp_univ pb napp (tApp t u) (tApp t' u')
 
 | eq_Const c u u' :
-    cmp_ulvl_instance (cmp_ulvl Conv) u u' ->
+    cmp_instance (cmp_ulvl Conv) u u' ->
     eq_term_upto_univ_napp Σ cmp_ulvl cmp_univ pb napp (tConst c u) (tConst c u')
 
 | eq_Ind i u u' :
@@ -256,7 +285,7 @@ Inductive eq_term_upto_univ_napp Σ
 
 | eq_Case ind p p' c c' brs brs' :
     All2 (eq_term_upto_univ_napp Σ cmp_ulvl cmp_univ Conv 0) p.(pparams) p'.(pparams) ->
-    cmp_ulvl_instance (cmp_ulvl Conv) p.(puinst) p'.(puinst) ->
+    cmp_instance (cmp_ulvl Conv) p.(puinst) p'.(puinst) ->
     eq_term_upto_univ_napp Σ cmp_ulvl cmp_univ Conv 0 p.(preturn) p'.(preturn) ->
     All2 eq_binder_annot p.(pcontext) p'.(pcontext) ->
     eq_term_upto_univ_napp Σ cmp_ulvl cmp_univ Conv 0 c c' ->
@@ -322,6 +351,14 @@ Proof.
   apply Forall2_same; reflexivity.
 Qed.
 
+Lemma cmp_instance_refl cmp_ulvl :
+  RelationClasses.Reflexive cmp_ulvl ->
+  forall u, cmp_instance cmp_ulvl u u.
+Proof.
+  intros refl_univ u.
+  split; [now apply cmp_ulvl_instance_refl|apply Forall2_eq_refl].
+Qed.
+
 Lemma cmp_global_instance_refl Σ cmp_ulvl pb gr napp :
   RelationClasses.Reflexive (cmp_ulvl Conv) ->
   RelationClasses.Reflexive (cmp_ulvl pb) ->
@@ -330,8 +367,9 @@ Proof.
   intros rRE rRle.
   unfold cmp_global_instance_gen.
   destruct global_variance_gen as [| |v] => //= u.
-  - now apply cmp_ulvl_instance_refl.
-  - left. now apply cmp_ulvl_instance_refl.
+  - split; [now apply cmp_ulvl_instance_refl|apply Forall2_eq_refl].
+  - split; [reflexivity|apply Forall2_eq_refl].
+  - split; [left; now apply cmp_ulvl_instance_refl|apply Forall2_eq_refl].
 Qed.
 
 #[global] Instance eq_binder_annot_equiv {A} : RelationClasses.Equivalence (@eq_binder_annot A A).
@@ -373,10 +411,12 @@ Proof.
   - destruct c; constructor.
   - eapply All_All2. 1: eassumption.
     intros. easy.
+  - now apply cmp_instance_refl.
   - now apply cmp_global_instance_refl.
   - now apply cmp_global_instance_refl.
   - destruct X as [Ppars Preturn]. eapply All_All2. 1:eassumption.
     intros; easy.
+  - now apply cmp_instance_refl.
   - destruct X as [Ppars Preturn]. now apply Preturn.
   - red in X0. eapply All_All2_refl. solve_all. reflexivity.
   - eapply All_All2. 1: eassumption.
@@ -424,12 +464,12 @@ Proof.
   intros sub_conv sub_pb u u'.
   unfold cmp_global_instance_gen, cmp_opt_variance.
   destruct global_variance_gen as [| |v] => //.
-  1: now apply cmp_ulvl_instance_impl.
+  1: now apply cmp_instance_impl.
 
-  intros [H | H]; [left | right].
+  intros [[H | H] e]; split; auto; [left | right].
   1: eapply cmp_ulvl_instance_impl; tea.
 
-  eapply Forall3_impl; tea. clear v u u' H.
+  eapply Forall3_impl; tea. clear e v u u' H.
   intros v u u'.
   destruct v => //=.
   all: unfold on_rel; now auto.
@@ -468,9 +508,9 @@ Proof.
   move: (global_variance_napp_mon Σ gr lenapp).
   destruct global_variance_gen as [| |v] => //.
   all: [> intros _ | intros ->; cbn ..]; auto.
-  1: intro H; apply: cmp_instance_opt_variance; move: H => /=.
+  1: intros [H e]; split; auto; apply: cmp_instance_opt_variance; move: H => /=.
   - now apply cmp_ulvl_instance_impl.
-  - intros [H | H]; [left | right].
+  - intros [[H | H] e]; split; auto; [left | right].
     1: eapply cmp_ulvl_instance_impl; tea.
     eapply cmp_ulvl_instance_variance_impl; eassumption.
 Qed.
@@ -494,6 +534,8 @@ Proof.
     eapply IHt. 4:eauto. all:auto with arith. eauto.
     solve_all.
   - inversion 1; subst; constructor.
+    eapply cmp_instance_impl; eauto.
+  - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:eauto.
@@ -501,7 +543,7 @@ Proof.
     inversion 1; subst; constructor; eauto.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
-    eapply cmp_ulvl_instance_impl; eauto.
+    eapply cmp_instance_impl; eauto.
     eapply All2_impl'; eauto.
     cbn.
     eapply All_impl; eauto.
@@ -605,3 +647,4 @@ Lemma leq_term_App `{checker_flags} Σ φ f f' :
 Proof.
   inversion 1; reflexivity.
 Qed.
+

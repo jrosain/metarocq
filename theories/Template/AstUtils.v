@@ -17,7 +17,7 @@ Module string_of_term_tree.
 
   Definition string_of_predicate {term} (f : term -> t) (p : predicate term) :=
     "(" ^ "(" ^ concat "," (map f (pparams p)) ^ ")"
-    ^ "," ^ string_of_universe_instance (puinst p)
+    ^ "," ^ string_of_instance (puinst p)
     ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name) (pcontext p)) ^ ")"
     ^ "," ^ f (preturn p) ^ ")".
 
@@ -54,10 +54,10 @@ Module string_of_term_tree.
                                  ^ string_of_term t' ^ ","
                                  ^ string_of_term t ^ ")"
   | tApp f l => "App(" ^ string_of_term f ^ "," ^ string_of_list string_of_term l ^ ")"
-  | tConst c u => "Const(" ^ string_of_kername c ^ "," ^ string_of_universe_instance u ^ ")"
-  | tInd i u => "Ind(" ^ string_of_inductive i ^ "," ^ string_of_universe_instance u ^ ")"
+  | tConst c u => "Const(" ^ string_of_kername c ^ "," ^ string_of_instance u ^ ")"
+  | tInd i u => "Ind(" ^ string_of_inductive i ^ "," ^ string_of_instance u ^ ")"
   | tConstruct i n u => "Construct(" ^ string_of_inductive i ^ "," ^ string_of_nat n ^ ","
-                                    ^ string_of_universe_instance u ^ ")"
+                                    ^ string_of_instance u ^ ")"
   | tCase ci p t brs =>
     "Case(" ^ string_of_case_info ci ^ ","
             ^ string_of_predicate string_of_term p ^ ","
@@ -213,7 +213,7 @@ Proof.
             mind_entry_finite := decl.(ind_finite); (* inductive *)
             mind_entry_params := _ (* Should be ind_params, but translations are broken: for Simon decl.(ind_params) *);
             mind_entry_inds := _;
-            mind_entry_ulvls := ulvls_entry_of_decl decl.(ind_ulvls);
+            mind_entry_ulvls := ulvls_entry_of_decl decl.(ind_univs);
             mind_entry_template := false;
             mind_entry_variance := option_map (map Some) decl.(ind_variance);
             mind_entry_private := None |}.
@@ -735,19 +735,19 @@ Section Lookups.
   Definition polymorphic_constraints u :=
     match u with
     | Monomorphic_ctx => UnivConstraintSet.empty
-    | Polymorphic_ctx ctx => (AUContext.repr ctx).2.2
+    | Polymorphic_ctx ctx => UContext.ulvl_cst (AUContext.repr ctx)
     end.
 
   Definition lookup_constant_type cst u :=
     match lookup_env Σ cst with
-    | Some (ConstantDecl {| cst_type := ty; cst_ulvls := uctx |}) =>
+    | Some (ConstantDecl {| cst_type := ty; cst_univs := uctx |}) =>
         Some (subst_instance u ty)
     |  _ => None
     end.
 
   Definition lookup_constant_type_cstrs cst u :=
     match lookup_env Σ cst with
-    | Some (ConstantDecl {| cst_type := ty; cst_ulvls := uctx |}) =>
+    | Some (ConstantDecl {| cst_type := ty; cst_univs := uctx |}) =>
         let cstrs := polymorphic_constraints uctx in
         Some (subst_instance u ty, subst_instance_cstrs u cstrs)
       |  _ => None
@@ -775,7 +775,7 @@ Section Lookups.
     |None => None
     |Some res =>
     let '(mib, body) := res in
-    let uctx := mib.(ind_ulvls) in
+    let uctx := mib.(ind_univs) in
     let cstrs := polymorphic_constraints uctx in
     Some (subst_instance u body.(ind_type), subst_instance_cstrs u cstrs)
     end.
@@ -804,7 +804,7 @@ Section Lookups.
     |None => None
     |Some res =>
     let '(mib, cdecl) := res in
-    let cstrs := polymorphic_constraints mib.(ind_ulvls) in
+    let cstrs := polymorphic_constraints mib.(ind_univs) in
     Some (subst0 (inds ind u mib.(ind_bodies)) (subst_instance u cdecl.(cstr_type)),
         subst_instance_cstrs u cstrs)
     end.
