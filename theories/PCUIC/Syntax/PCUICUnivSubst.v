@@ -18,14 +18,14 @@ Proof.
   now rewrite length_map.
 Qed.
 
-Lemma subst_instance_instance_length (u1 : Instance.t) u2 :
-  #|subst_instance u2 u1| = #|u1|.
+Lemma subst_instance_instance_ulvls_length (u1 : Instance.t) u2 :
+  #|Instance.ulvls (subst_instance u2 u1)| = #|Instance.ulvls u1|.
 Proof.
   unfold subst_instance.
   now rewrite length_map.
 Qed.
 #[global]
-Hint Rewrite subst_level_instance_length subst_instance_instance_length : len.
+Hint Rewrite subst_level_instance_length subst_instance_instance_ulvls_length : len.
 
 Lemma subst_level_instance_nil {A} {ua : UnivSubst A} u (xs : list A) :
   subst_level_instance u [] = [].
@@ -104,25 +104,25 @@ Proof.
 Qed.
 
 Lemma closedu_subst_instance u t
-  : closedu 0 t -> subst_instance u t = t.
+  : closedu 0 t -> closeds 0 t -> subst_instance u t = t.
 Proof.
   unfold subst_instance; cbn.
-  induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
+  induction t in |- * using term_forall_list_ind; simpl; auto; intros H' H'';
     autorewrite with map;
     try f_equal; eauto with substu; unfold test_predicate_ku, test_branch, test_def in *;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all); eauto with substu].
+  eapply primProp_mapu_id2; [apply X|apply H'|apply H''| |].
+  all: rtoProp; solve_all; eauto with substu.
 Qed.
 
 Lemma subst_instance_closedu (u : Instance.t) (Hcl : closedu_instance 0 u) t :
-  closedu #|u| t -> closedu 0 (subst_instance u t).
+  closedu #|Instance.ulvls u| t -> closedu 0 (subst_instance u t).
 Proof.
   induction t in |- * using term_forall_list_ind; simpl; auto; intros H';
     autorewrite with map;
     try f_equal; auto with substu;
       unfold test_def, test_predicate_ku, test_branch in *; simpl;
       try solve [f_equal; eauto; repeat (rtoProp; solve_all); intuition auto with substu].
-  rewrite [#|subst_instance_instance _ _|]subst_instance_instance_length. solve_all.
-  eauto with substu.
 Qed.
 
 Lemma rev_subst_instance {u Γ} :

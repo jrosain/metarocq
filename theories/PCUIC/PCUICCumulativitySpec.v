@@ -12,7 +12,7 @@ Implicit Types (cf : checker_flags).
 
 Definition cumul_predicate (cumul : context -> term -> term -> Type) cumul_universe Γ p p' :=
   All2 (cumul Γ) p.(pparams) p'.(pparams) ×
-  cmp_ulvl_instance cumul_universe p.(puinst) p'.(puinst) ×
+  cmp_instance cumul_universe p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   cumul (Γ ,,, inst_case_predicate_context p) p.(preturn) p'.(preturn).
 
@@ -23,14 +23,14 @@ Definition cumul_predicate_dep {cumul cumul_universe Γ p p'}
   :=
   let '(Hparams, (Huinst, (Heq, Hcumul))) := H in
   All2_dep (cumul' Γ) Hparams ×
-  cmp_ulvl_instance_dep cumul_universe cumul_universe' Huinst ×
+  cmp_instance_dep cumul_universe cumul_universe' Huinst ×
   cumul' _ _ _ Hcumul.
 
 Lemma cumul_predicate_undep {cumul cumul_universe Γ p p' H cumul' cumul_universe'} :
   @cumul_predicate cumul' cumul_universe' Γ p p' <~>
   @cumul_predicate_dep cumul cumul_universe Γ p p' H (fun Γ p p' _ => cumul' Γ p p') (fun x y _ => cumul_universe' x y).
 Proof.
-  cbv [cumul_predicate cumul_predicate_dep cmp_ulvl_instance cmp_ulvl_instance_dep] in *.
+  cbv [cumul_predicate cumul_predicate_dep cmp_instance cmp_instance_dep] in *.
   split; intro; repeat destruct ?; subst; rdest; try assumption.
   all: repeat first [ assumption | toAll ].
 Qed.
@@ -98,7 +98,7 @@ Inductive cumulSpec0 {cf : checker_flags} (Σ : global_env_ext) Γ (pb : conv_pb
     Σ ;;; Γ ⊢ tUniv s ≤s[pb] tUniv s'
 
 | cumul_Const : forall c u u',
-    cmp_ulvl_instance (compare_ulvl Σ Conv) u u' ->
+    cmp_instance (compare_ulvl Σ Conv) u u' ->
     Σ ;;; Γ ⊢ tConst c u ≤s[pb] tConst c u'
 
 (* congruence rules *)
@@ -454,7 +454,7 @@ Lemma cumulSpec0_rect :
           (cumul_Univ _ _ _ _ _ Hs)) ->
 
     (forall (Γ : context) (pb : conv_pb) (c : kername) (u u' : Instance.t)
-            (Hu : cmp_ulvl_instance (compare_ulvl Σ Conv) u u'),
+            (Hu : cmp_instance (compare_ulvl Σ Conv) u u'),
         P cf Σ Γ pb (tConst c u) (tConst c u')
           (cumul_Const _ _ _ _ _ _ Hu)) ->
 
@@ -716,7 +716,7 @@ Lemma convSpec0_ind_all :
             (cumul_Univ _ _ _ _ _ Hs)) ->
 
       (forall (Γ : context) (c : kername) (u u' : Instance.t)
-              (Hu : cmp_ulvl_instance (compare_ulvl Σ Conv) u u'),
+              (Hu : cmp_instance (compare_ulvl Σ Conv) u u'),
           P cf Σ Γ Conv (tConst c u) (tConst c u')
             (cumul_Const _ _ _ _ _ _ Hu)) ->
 

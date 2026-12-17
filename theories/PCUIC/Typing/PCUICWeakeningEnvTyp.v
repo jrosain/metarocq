@@ -253,7 +253,7 @@ Lemma declared_constant_inv `{checker_flags} Σ P cst decl :
   weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
   wf Σ -> on_global_env cumulSpec0 P Σ ->
   declared_constant Σ cst decl ->
-  on_constant_decl P (Σ, cst_ulvls decl) decl.
+  on_constant_decl P (Σ, cst_univs decl) decl.
 Proof.
   intros.
   unshelve eapply declared_constant_to_gen in H0; tea.
@@ -264,7 +264,7 @@ Lemma declared_minductive_inv `{checker_flags} {Σ P ind mdecl} :
   weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
   wf Σ -> on_global_env cumulSpec0 P Σ ->
   declared_minductive Σ ind mdecl ->
-  on_inductive cumulSpec0 P (Σ, ind_ulvls mdecl) ind mdecl.
+  on_inductive cumulSpec0 P (Σ, ind_univs mdecl) ind mdecl.
 Proof.
   intros.
   unshelve eapply declared_minductive_to_gen in H0; tea.
@@ -275,7 +275,7 @@ Lemma declared_inductive_inv `{checker_flags} {Σ P ind mdecl idecl} :
   weaken_env_strictly_decls_prop cumulSpec0 (lift_typing typing) P ->
   wf Σ -> on_global_env cumulSpec0 P Σ ->
   declared_inductive Σ ind mdecl idecl ->
-  on_ind_body cumulSpec0 P (Σ, ind_ulvls mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
+  on_ind_body cumulSpec0 P (Σ, ind_univs mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
 Proof.
   intros.
   destruct H0 as [Hmdecl Hidecl].
@@ -304,7 +304,7 @@ Lemma declared_constructor_inv `{checker_flags} {Σ P mdecl idecl ref cdecl}
   ∑ cs,
   let onib := declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor cumulSpec0 P (Σ, ind_ulvls mdecl) mdecl
+  × on_constructor cumulSpec0 P (Σ, ind_univs mdecl) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
@@ -318,7 +318,7 @@ Lemma declared_minductive_inv_decls `{checker_flags} {Σ P ind mdecl} :
   weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
   wf Σ -> on_global_env cumulSpec0 P Σ ->
   declared_minductive Σ ind mdecl ->
-  on_inductive cumulSpec0 P (Σ, ind_ulvls mdecl) ind mdecl.
+  on_inductive cumulSpec0 P (Σ, ind_univs mdecl) ind mdecl.
 Proof.
   intros.
   unshelve eapply declared_minductive_to_gen in H0; tea.
@@ -329,7 +329,7 @@ Lemma declared_inductive_inv_decls `{checker_flags} {Σ P ind mdecl idecl} :
   weaken_env_decls_prop cumulSpec0 (lift_typing typing) P ->
   wf Σ -> on_global_env cumulSpec0 P Σ ->
   declared_inductive Σ ind mdecl idecl ->
-  on_ind_body cumulSpec0 P (Σ, ind_ulvls mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
+  on_ind_body cumulSpec0 P (Σ, ind_univs mdecl) (inductive_mind ind) mdecl (inductive_ind ind) idecl.
 Proof.
   intros.
   destruct H0 as [Hmdecl Hidecl].
@@ -347,7 +347,7 @@ Lemma declared_constructor_inv_decls `{checker_flags} {Σ P mdecl idecl ref cdec
   ∑ cs,
   let onib := declared_inductive_inv_decls HP wfΣ HΣ (let (x, _) := Hdecl in x) in
   nth_error onib.(ind_cunivs) ref.2 = Some cs
-  × on_constructor cumulSpec0 P (Σ, ind_ulvls mdecl) mdecl
+  × on_constructor cumulSpec0 P (Σ, ind_univs mdecl) mdecl
                    (inductive_ind ref.1) idecl idecl.(ind_indices) cdecl cs.
 Proof.
   intros.
@@ -367,7 +367,7 @@ Lemma declared_projection_inv `{checker_flags} {Σ P mdecl idecl cdecl ref pdecl
     let oib := declared_inductive_inv HP wfΣ HΣ (let (x, _) := Hdecl in
       let (x, _) := x in x) in
     (match oib.(ind_cunivs) with
-     | [cs] => univs_local_ctx P (Σ, ind_ulvls mdecl) (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args c) cs
+     | [cs] => univs_local_ctx P (Σ, ind_univs mdecl) (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args c) cs
      | _ => False
     end) *
     on_projections mdecl (inductive_mind ref.(proj_ind)) (inductive_ind ref.(proj_ind)) idecl (idecl.(ind_indices)) c *
@@ -410,7 +410,7 @@ Qed.
 
 Lemma on_declared_constant `{checker_flags} {Σ cst decl} :
   wf Σ -> declared_constant Σ cst decl ->
-  on_constant_decl (lift_typing typing) (Σ, cst_ulvls decl) decl.
+  on_constant_decl (lift_typing typing) (Σ, cst_univs decl) decl.
 Proof.
   intros.
   eapply declared_constant_inv; tea.
@@ -432,7 +432,7 @@ Hint Resolve weaken_wf_local | 100 : pcuic.
 Lemma on_declared_minductive `{checker_flags} {Σ ref decl} :
   wf Σ ->
   declared_minductive Σ ref decl ->
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_ulvls decl) ref decl.
+  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_univs decl) ref decl.
 Proof.
   intros wfΣ Hdecl.
   apply (declared_minductive_inv weaken_env_prop_typing wfΣ wfΣ Hdecl).
@@ -440,8 +440,8 @@ Qed.
 
 Lemma on_declared_inductive `{checker_flags} {Σ ref mdecl idecl} {wfΣ : wf Σ} :
   declared_inductive Σ ref mdecl idecl ->
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl) (inductive_mind ref) mdecl *
-  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl) (inductive_mind ref) mdecl (inductive_ind ref) idecl.
+  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl) (inductive_mind ref) mdecl *
+  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl) (inductive_mind ref) mdecl (inductive_ind ref) idecl.
 Proof.
   intros Hdecl.
   split.
@@ -452,14 +452,14 @@ Defined.
 Lemma on_declared_constructor `{checker_flags} {Σ ref mdecl idecl cdecl}
   {wfΣ : wf Σ}
   (Hdecl : declared_constructor Σ ref mdecl idecl cdecl) :
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl)
+  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl)
                (inductive_mind (fst ref)) mdecl *
-  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl)
+  on_ind_body cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl)
               (inductive_mind (fst ref)) mdecl (inductive_ind (fst ref)) idecl *
   ∑ ind_ctor_sort,
     let onib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in x) in
      nth_error (ind_cunivs onib) ref.2 = Some ind_ctor_sort
-    ×  on_constructor cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl)
+    ×  on_constructor cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl)
                  mdecl (inductive_ind (fst ref))
                  idecl idecl.(ind_indices) cdecl ind_ctor_sort.
 Proof.
@@ -470,11 +470,11 @@ Defined.
 
 Lemma on_declared_projection `{checker_flags} {Σ ref mdecl idecl cdecl pdecl} {wfΣ : wf Σ}
   (Hdecl : declared_projection Σ ref mdecl idecl cdecl pdecl) :
-  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_ulvls mdecl) (inductive_mind ref.(proj_ind)) mdecl *
+  on_inductive cumulSpec0 (lift_typing typing) (Σ, ind_univs mdecl) (inductive_mind ref.(proj_ind)) mdecl *
   (idecl.(ind_ctors) = [cdecl]) *
   let oib := declared_inductive_inv weaken_env_prop_typing wfΣ wfΣ (let (x, _) := Hdecl in let (x, _) := x in x) in
   (match oib.(ind_cunivs) with
-  | [cs] => univs_local_ctx (lift_typing typing) (Σ, ind_ulvls mdecl)
+  | [cs] => univs_local_ctx (lift_typing typing) (Σ, ind_univs mdecl)
       (arities_context (ind_bodies mdecl) ,,, ind_params mdecl) (cstr_args cdecl) cs
     | _ => False
   end) *

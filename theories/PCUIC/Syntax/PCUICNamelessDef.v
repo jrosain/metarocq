@@ -113,7 +113,7 @@ Definition nlctx (Γ : context) : context :=
 
 Definition nl_constant_body c :=
   Build_constant_body
-    (nl c.(cst_type)) (option_map nl c.(cst_body)) c.(cst_ulvls)
+    (nl c.(cst_type)) (option_map nl c.(cst_body)) c.(cst_univs)
     c.(cst_relevance).
 
 Definition nl_constructor_body c :=
@@ -145,7 +145,7 @@ Definition nl_mutual_inductive_body m :=
     m.(ind_npars)
     (nlctx m.(ind_params))
     (map nl_one_inductive_body m.(ind_bodies))
-    m.(ind_ulvls) m.(ind_variance).
+    m.(ind_univs) m.(ind_variance).
 
 Definition nl_global_decl (d : global_decl) : global_decl :=
   match d with

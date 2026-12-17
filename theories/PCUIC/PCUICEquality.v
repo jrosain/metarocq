@@ -20,11 +20,18 @@ Instance All2_fold_len {A} P (Γ Δ : list A) : HasLen (All2_fold P Γ Δ) #|Γ|
 
 Implicit Types (cf : checker_flags).
 
-Definition cmp_ulvl_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) : Instance.t -> Instance.t -> Prop :=
+Definition cmp_ulvl_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) : list UnivLvl.t -> list UnivLvl.t -> Prop :=
   Forall2 cmp_ulvl.
+
+Definition cmp_instance (cmp_ulvl : UnivLvl.t -> UnivLvl.t -> Prop) (u u' : Instance.t) : Prop :=
+  Forall2 cmp_ulvl (Instance.ulvls u) (Instance.ulvls u') /\
+  Forall2 eq (Instance.sorts u) (Instance.sorts u').
 
 Definition cmp_ulvl_instance_dep cmp_univ P' :=
   fun {u u'} (H : cmp_ulvl_instance cmp_univ u u') => Forall2_dep P' H.
+
+Definition cmp_instance_dep cmp_univ P' :=
+  fun {u u'} (H : cmp_instance cmp_univ u u') => Forall2_dep P' (proj1 H).
 
 (** Cumulative inductive types:
 
@@ -162,8 +169,9 @@ Proof.
     + eapply @Forall3_Forall2_left with (Q := fun _ _ => True); eauto.
 Qed.
 
-Definition cmp_global_instance_gen Σ cmp_ulvl pb gr napp :=
-  cmp_opt_variance cmp_ulvl pb (global_variance_gen Σ gr napp).
+Definition cmp_global_instance_gen Σ cmp_ulvl pb gr napp u u' :=
+  cmp_opt_variance cmp_ulvl pb (global_variance_gen Σ gr napp) (Instance.ulvls u) (Instance.ulvls u') /\
+  Forall2 eq (Instance.sorts u) (Instance.sorts u').
 
 Notation cmp_global_instance Σ := (cmp_global_instance_gen (lookup_env Σ)).
 
@@ -177,11 +185,31 @@ Proof.
   intros H x y xy. eapply Forall2_impl; tea; unfold on_rel; auto.
 Qed.
 
+Lemma cmp_instance_impl R R' :
+  RelationClasses.subrelation R R' ->
+  RelationClasses.subrelation (cmp_instance R) (cmp_instance R').
+Proof.
+  intros H x y xy; split.
+  - eapply cmp_ulvl_instance_impl; eauto.
+    apply xy.
+  - apply xy.
+Qed.
+
 Lemma cmp_ulvl_instance_impl' R R' :
   RelationClasses.subrelation R R' ->
   forall u u', cmp_ulvl_instance R u u' -> cmp_ulvl_instance R' u u'.
 Proof.
   intros H x y xy. eapply Forall2_impl; tea; unfold on_rel; auto.
+Qed.
+
+Lemma cmp_instance_impl' R R' :
+  RelationClasses.subrelation R R' ->
+  forall u u', cmp_instance R u u' -> cmp_instance R' u u'.
+Proof.
+  intros H x y xy; split.
+  - eapply cmp_ulvl_instance_impl'; eauto.
+    apply xy.
+  - apply xy.
 Qed.
 
 Lemma cmp_ulvl_variance_impl R R' pb pb' v :
@@ -370,7 +398,7 @@ Qed.
 
 Definition eq_predicate (eq_term : term -> term -> Type) eq_ulvl p p' :=
   All2 eq_term p.(pparams) p'.(pparams) ×
-  cmp_ulvl_instance eq_ulvl p.(puinst) p'.(puinst) ×
+  cmp_instance eq_ulvl p.(puinst) p'.(puinst) ×
   eq_context_upto_names p.(pcontext) p'.(pcontext) ×
   eq_term p.(preturn) p'.(preturn).
 
@@ -423,7 +451,7 @@ Inductive eq_term_upto_univ_napp Σ
     Σ ⊢ tApp t u <==[ pb , napp ] tApp t' u'
 
 | eq_Const : forall c u u',
-    cmp_ulvl_instance (cmp_ulvl Conv) u u' ->
+    cmp_instance (cmp_ulvl Conv) u u' ->
     Σ ⊢ tConst c u <==[ pb , napp ] tConst c u'
 
 | eq_Ind : forall i u u',
@@ -542,16 +570,49 @@ Proof.
 Qed.
 
 #[global]
+Instance forall2_eq_refl {A} :
+  RelationClasses.Reflexive (Forall2 (@eq A)).
+Proof. intros ?; apply Forall2_same; easy. Qed.
+
+#[global]
+Instance cmp_instance_refl cmp_ulvl :
+  RelationClasses.Reflexive cmp_ulvl ->
+  RelationClasses.Reflexive (cmp_instance cmp_ulvl).
+Proof. intros refl_univ u. split; reflexivity. Qed.
+
+#[global]
 Instance cmp_ulvl_instance_sym cmp_ulvl :
   RelationClasses.Symmetric cmp_ulvl ->
   RelationClasses.Symmetric (cmp_ulvl_instance cmp_ulvl).
 Proof. intros tRe x y. now eapply Forall2_symP. Qed.
 
 #[global]
+Instance forall2_eq_sym {A} :
+  RelationClasses.Symmetric (Forall2 (@eq A)).
+Proof. intros ??. intros h; induction h; constructor; easy. Qed.
+
+#[global]
+Instance cmp_instance_sym cmp_ulvl :
+  RelationClasses.Symmetric cmp_ulvl ->
+  RelationClasses.Symmetric (cmp_instance cmp_ulvl).
+Proof. intros tRe x y [h h']; split; symmetry; auto. Qed.
+
+#[global]
 Instance cmp_ulvl_instance_trans cmp_ulvl :
   RelationClasses.Transitive cmp_ulvl ->
   RelationClasses.Transitive (cmp_ulvl_instance cmp_ulvl).
 Proof. intros tRe x y z. eapply Forall2_trans. tc. Qed.
+
+#[global]
+Instance forall2_eq_trans {A} :
+  RelationClasses.Transitive (Forall2 (@eq A)).
+Proof. intros tRe x y z. eapply Forall2_trans. tc. assumption. Qed.
+
+#[global]
+Instance cmp_instance_trans cmp_ulvl :
+  RelationClasses.Transitive cmp_ulvl ->
+  RelationClasses.Transitive (cmp_instance cmp_ulvl).
+Proof. intros tRe x y z [hulvl hs] [hulvl' hs']; split; etransitivity; eauto. Qed.
 
 #[global]
 Instance cmp_ulvl_variance_sym cmp_ulvl pb v :
@@ -604,8 +665,10 @@ Proof.
   intros rRE rRle.
   unfold cmp_global_instance_gen.
   destruct global_variance_gen as [| |v] => //= u.
-  - now apply cmp_ulvl_instance_refl.
-  - left. now apply cmp_ulvl_instance_refl.
+  - now apply cmp_instance_refl.
+  - split; reflexivity.
+  - split; try reflexivity.
+    left. now apply cmp_ulvl_instance_refl.
 Qed.
 
 #[global]
@@ -617,8 +680,9 @@ Proof.
   intros univ_sym univ_sym'.
   unfold cmp_global_instance_gen.
   destruct global_variance_gen as [| |v] => //= u u'.
-  - now symmetry.
-  - intros [H | H]; [left|right].
+  - split; now symmetry.
+  - split; now symmetry.
+  - intros [[H | H] e]; split; [left| |right|].
     all: now symmetry.
 Qed.
 
@@ -632,10 +696,12 @@ Proof.
   intros univ_sub univ_trans univ_trans'.
   unfold cmp_global_instance_gen.
   destruct global_variance_gen as [| |v] => //= u u' u''.
-  1,2: now etransitivity.
-
-  apply cmp_opt_variance_or_impl; tas.
-  all: now etransitivity.
+  - intros [hulvls hs] [hulvls' hs']; split; etransitivity; eauto.
+  - intros [hl he] [hl' he']; split; etransitivity; eauto.
+  - intros [hinst he] [hinst' he']; split; [|etransitivity; eauto].
+    eapply cmp_opt_variance_or_impl.
+    3,4,5: now etransitivity.
+    all: auto.
 Qed.
 
 #[global]
@@ -782,8 +848,9 @@ Proof.
   - econstructor.
     apply All2_sym. solve_all.
   - solve_all. destruct e as (r & ? & eq & ?).
-    econstructor; rewrite ?e; unfold eq_predicate, eq_branches, eq_branch in *; repeat split; eauto.
-    2,3: now symmetry.
+    econstructor; rewrite ?e; unfold eq_predicate, eq_branches, eq_branch in *; repeat split; eauto;
+      destruct c as [c1 c2].
+    2,3,4: now symmetry.
     all: eapply All2_sym; solve_all.
     apply All2_symP; solve_all. tc.
   - econstructor. unfold eq_mfixpoint in *.
@@ -983,8 +1050,10 @@ Proof.
   intros hsub hR u v.
   unfold cmp_global_instance_gen, cmp_opt_variance.
   destruct global_variance_gen; auto.
-  apply cmp_opt_variance_or_impl; auto.
-  eapply cmp_ulvl_instance_variance_antisym; tea.
+  intros [hinst e] [hinst' e']; split.
+  2: now symmetry.
+  eapply cmp_opt_variance_or_impl; eauto.
+  intros; eapply cmp_ulvl_instance_variance_antisym; tea.
 Qed.
 
 Lemma eq_term_upto_univ_antisym Σ cmp_ulvl cmp_sort pb
@@ -1039,10 +1108,10 @@ Proof.
   intros sub_conv sub_pb u u'.
   unfold cmp_global_instance_gen, cmp_opt_variance.
   destruct global_variance_gen as [| |v] => //.
-  1: now apply cmp_ulvl_instance_impl.
+  1: now apply cmp_instance_impl.
 
-  intros [H | H]; [left | right].
-  1: eapply cmp_ulvl_instance_impl; tea.
+  intros [[H | H] e]; split; auto; [left | right].
+  1: eapply cmp_instance_impl; tea; split; auto.
   eapply cmp_ulvl_instance_variance_impl; eassumption.
 Qed.
 
@@ -1058,9 +1127,9 @@ Proof.
   move: (global_variance_napp_mon Σ gr lenapp).
   destruct global_variance_gen as [| |v] => //.
   all: [> intros _ | intros ->; cbn ..]; auto.
-  1: intro H; apply: cmp_instance_opt_variance; move: H => /=.
+  1: intros [H e]; split; auto; apply: cmp_instance_opt_variance; move: H => /=.
   - now apply cmp_ulvl_instance_impl.
-  - intros [H | H]; [left | right].
+  - intros [[H | H] e]; split; auto; [left | right].
     1: eapply cmp_ulvl_instance_impl; tea.
     eapply cmp_ulvl_instance_variance_impl; eassumption.
 Qed.
@@ -1080,7 +1149,7 @@ Proof.
   intros he t t'.
   unfold cmp_global_instance_gen.
   rewrite global_variance_empty //.
-  intro H; apply: cmp_instance_opt_variance; move: H => /=.
+  intros [H e]; split; auto; apply: cmp_instance_opt_variance; move: H => /=.
   now apply cmp_ulvl_instance_impl.
 Qed.
 
@@ -1115,11 +1184,13 @@ Proof.
   - inversion 1; subst; constructor.
     eapply IHt1. 4:eauto. all:auto with arith. eauto.
   - inversion 1; subst; constructor.
+    eapply cmp_instance_impl; eauto.
+  - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_impl. 4:eauto. all:eauto.
   - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto; solve_all.
-    * eapply cmp_ulvl_instance_impl'; eauto.
+    * eapply cmp_instance_impl'; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
@@ -1148,11 +1219,13 @@ Proof.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
   - inversion 1; subst; constructor.
+    eapply cmp_instance_impl; eauto.
+  - inversion 1; subst; constructor.
     eapply cmp_global_instance_empty_impl. 2:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_empty_impl. 2:eauto. all:eauto.
   - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto; solve_all.
-    * eapply cmp_ulvl_instance_impl'; eauto.
+    * eapply cmp_instance_impl'; eauto.
   - inversion 1; subst; constructor.
     eapply All2_impl'; tea.
     eapply All_impl; eauto.
@@ -1885,6 +1958,12 @@ Proof.
   intros ??. apply Hsub.
 Qed.
 
+Lemma cmp_instance_flip eq_ulvl eq_ulvl' u u' :
+  RelationClasses.subrelation eq_ulvl (flip eq_ulvl') ->
+  cmp_instance eq_ulvl u u' ->
+  cmp_instance eq_ulvl' u' u.
+Proof. intros Hsub [h h']. split; [eapply cmp_ulvl_instance_flip; eauto|now symmetry]. Qed.
+
 Lemma cmp_global_instance_flip Σ cmp_ulvl cmp_ulvl' pb pb' gr napp u u':
   RelationClasses.subrelation (cmp_ulvl Conv) (flip (cmp_ulvl' Conv)) ->
   RelationClasses.subrelation (cmp_ulvl pb) (flip (cmp_ulvl' pb')) ->
@@ -1894,9 +1973,11 @@ Proof.
   intros conv_sym pb_sym.
   unfold cmp_global_instance_gen, cmp_opt_variance.
   destruct global_variance_gen as [| |v] => //.
-  2: intros [H|H]; [left|right]; move:H.
-  1,2: apply cmp_ulvl_instance_flip; tas; reflexivity.
-  now apply cmp_ulvl_instance_variance_flip.
+  3: intros [[H|H] e]; split; try easy; [left|right]; move:H.
+  - apply cmp_instance_flip; tas; reflexivity.
+  - intros; split; now symmetry.
+  - apply cmp_ulvl_instance_flip; tas; reflexivity.
+  - now apply cmp_ulvl_instance_variance_flip.
 Qed.
 
 Lemma eq_term_upto_univ_napp_flip Σ cmp_ulvl cmp_ulvl' cmp_sort cmp_sort' pb pb' napp u v :
@@ -1916,13 +1997,15 @@ Proof.
     eapply All_impl; eauto.
   - inversion 1; subst; constructor. now eapply sort_sub_pb.
   - inversion 1; subst; constructor.
+    eapply cmp_instance_flip; eauto.
+  - inversion 1; subst; constructor.
     eapply cmp_global_instance_flip. 3:eauto. all:auto.
   - inversion 1; subst; constructor.
     eapply cmp_global_instance_flip. 3:eauto. all:eauto.
   - inversion 1; subst; constructor; unfold eq_predicate, eq_branches, eq_branch in *; eauto.
     solve_all.
     * apply All2_sym; solve_all.
-    * eapply cmp_ulvl_instance_flip; eauto.
+    * eapply cmp_instance_flip; eauto.
     * symmetry. solve_all.
     * apply All2_sym. solve_all. symmetry. solve_all.
   - inversion 1; subst; constructor.

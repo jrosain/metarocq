@@ -40,7 +40,7 @@ Class GuardCheckerCorrect :=
     guard b Σ Γ' mfix ;
 
   guard_subst_instance `{checker_flags} b Σ Γ mfix u univs :
-    consistent_instance_ext (Σ.1, univs) Σ.2 u ->
+    consistent_ulvl_instance_ext (Σ.1, univs) Σ.2 (Instance.ulvls u) ->
     guard b Σ Γ mfix ->
     guard b (Σ.1, univs) (subst_instance u Γ) (subst_instance_mfix mfix u) ;
 

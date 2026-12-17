@@ -26,7 +26,7 @@ Proof.
          end; cbn => //=; try reflexivity.
   all: repeat move => /andP[]; cbv [is_true]; intros; repeat (cbn in *; subst).
   all: destructu u1; destructu u2; cbn in *; auto.
-  all: subst; auto.
+  all: subst; intuition auto.
 Qed.
 
 #[global] Instance subrel_config_impl_eq_pb cf1 cf2 cs pb :
@@ -66,10 +66,10 @@ Qed.
 
 Lemma weakening_config_consistent_instance cf1 cf2 Σ ctrs u :
   config.impl cf1 cf2 ->
-  @consistent_instance_ext cf1 Σ ctrs u ->
-  @consistent_instance_ext cf2 Σ ctrs u.
+  @consistent_ulvl_instance_ext cf1 Σ ctrs u ->
+  @consistent_ulvl_instance_ext cf2 Σ ctrs u.
 Proof.
-  rewrite /consistent_instance_ext/consistent_instance/valid_constraints/config.impl.
+  rewrite /consistent_ulvl_instance_ext/consistent_ulvl_instance/valid_constraints/config.impl.
   do 2 case: check_univs; cbn => //=.
   case: ctrs => //=; intuition auto.
 Qed.

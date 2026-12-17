@@ -56,17 +56,17 @@ Inductive infering `{checker_flags} (Σ : global_env_ext) (Γ : context) : term 
 
 | infer_Const cst u :
   forall decl (isdecl : declared_constant Σ.1 cst decl),
-  consistent_instance_ext Σ (cst_ulvls decl) u ->
+  consistent_ulvl_instance_ext Σ (cst_univs decl) (Instance.ulvls u) ->
   Σ ;;; Γ |- tConst cst u ▹ subst_instance u (cst_type decl)
 
 | infer_Ind ind u :
   forall mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
-  consistent_instance_ext Σ (ind_ulvls mdecl) u ->
+  consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls u) ->
   Σ ;;; Γ |- tInd ind u ▹ subst_instance u (ind_type idecl)
 
 | infer_Construct ind i u :
   forall mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
-  consistent_instance_ext Σ (ind_ulvls mdecl) u ->
+  consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls u) ->
   Σ ;;; Γ |- tConstruct ind i u ▹ type_of_constructor mdecl cdecl (ind, i) u
 
 | infer_Case ci p c brs args u ps mdecl idecl :
@@ -79,7 +79,7 @@ Inductive infering `{checker_flags} (Σ : global_env_ext) (Γ : context) : term 
   mdecl.(ind_npars) = ci.(ci_npar) ->
   eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
   wf_predicate mdecl idecl p ->
-  consistent_instance_ext Σ (ind_ulvls mdecl) (puinst p) ->
+  consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls (puinst p)) ->
   wf_local_bd_rel Σ Γ predctx ->
   is_allowed_elimination Σ (ind_kelim idecl) ps ->
   isUnivRel ps ci.(ci_relevance) ->
@@ -384,18 +384,18 @@ Section BidirectionalInduction.
 
     (forall (Γ : context) (cst : kername) u (decl : constant_body),
       declared_constant Σ.1 cst decl ->
-      consistent_instance_ext Σ (cst_ulvls decl) u ->
+      consistent_ulvl_instance_ext Σ (cst_univs decl) (Instance.ulvls u) ->
       Pinfer Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
 
     (forall (Γ : context) (ind : inductive) u mdecl idecl,
       declared_inductive Σ.1 ind mdecl idecl ->
-      consistent_instance_ext Σ (ind_ulvls mdecl) u ->
+      consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls u) ->
       Pinfer Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
 
     (forall (Γ : context) (ind : inductive) (i : nat) u
       mdecl idecl cdecl,
       declared_constructor Σ.1 (ind, i) mdecl idecl cdecl ->
-      consistent_instance_ext Σ (ind_ulvls mdecl) u ->
+      consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls u) ->
       Pinfer Γ (tConstruct ind i u)
         (type_of_constructor mdecl cdecl (ind, i) u)) ->
 
@@ -412,7 +412,7 @@ Section BidirectionalInduction.
       mdecl.(ind_npars) = ci.(ci_npar) ->
       eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
       wf_predicate mdecl idecl p ->
-      consistent_instance_ext Σ (ind_ulvls mdecl) (puinst p) ->
+      consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls (puinst p)) ->
       wf_local_bd_rel Σ Γ predctx ->
       PΓ_rel Γ predctx ->
       is_allowed_elimination Σ (ind_kelim idecl) ps ->

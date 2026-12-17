@@ -116,7 +116,7 @@ Section map_predicate_k.
   Definition test_predicate_ku (instp : nat -> Instance.t -> bool)
     (p : nat -> term -> bool) k (pred : predicate term) :=
     instp k pred.(puinst) && forallb (p k) pred.(pparams) &&
-    test_context (p #|pred.(puinst)|) pred.(pcontext) &&
+    test_context (p #|Instance.ulvls pred.(puinst)|) pred.(pcontext) &&
     p k pred.(preturn).
 
 End map_predicate_k.
@@ -442,7 +442,7 @@ Instance subst_instance_constr : UnivSubst term :=
   | tCoFix mfix idx =>
     let mfix' := List.map (map_def (subst_instance_constr u) (subst_instance_constr u)) mfix in
     tCoFix mfix' idx
-  | tPrim p => tPrim (mapu_prim (subst_instance_univ_lvl u) (subst_instance_constr u) p)
+  | tPrim p => tPrim (mapu_prim (subst_instance_ulvl u) (subst_instance_constr u) p)
   end.
 
 (** Tests that the term is closed over [k] universe variables *)
@@ -459,7 +459,7 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tLetIn na b t b' => closedu k b && closedu k t && closedu k b'
   | tCase ind p c brs =>
     let p' := test_predicate_ku closedu_instance closedu k p in
-    let brs' := forallb (test_branch (closedu #|p.(puinst)|) (closedu k)) brs in
+    let brs' := forallb (test_branch (closedu #|Instance.ulvls p.(puinst)|) (closedu k)) brs in
     p' && closedu k c && brs'
   | tProj p c => closedu k c
   | tFix mfix idx =>
@@ -467,6 +467,30 @@ Fixpoint closedu (k : nat) (t : term) : bool :=
   | tCoFix mfix idx =>
     forallb (test_def (closedu k) (closedu k)) mfix
   | tPrim p => test_primu (closedu_univ_lvl k) (closedu k) p
+  | _ => true
+  end.
+
+Fixpoint closeds (k : nat) (t : term) : bool :=
+  match t with
+  | tUniv s => closeds_univ k s
+  | tInd _ u => closeds_instance k u
+  | tConstruct _ _ u => closeds_instance k u
+  | tConst _ u => closeds_instance k u
+  | tRel i => true
+  | tEvar ev args => forallb (closeds k) args
+  | tLambda _ T M | tProd _ T M => closeds k T && closeds k M
+  | tApp u v => closeds k u && closeds k v
+  | tLetIn na b t b' => closeds k b && closeds k t && closeds k b'
+  | tCase ind p c brs =>
+    let p' := test_predicate_ku closeds_instance closeds k p in
+    let brs' := forallb (test_branch (closeds #|Instance.ulvls p.(puinst)|) (closeds k)) brs in
+    p' && closeds k c && brs'
+  | tProj p c => closeds k c
+  | tFix mfix idx =>
+    forallb (test_def (closeds k) (closeds k)) mfix
+  | tCoFix mfix idx =>
+    forallb (test_def (closeds k) (closeds k)) mfix
+  | tPrim p => test_primu (fun _ => true) (closeds k) p
   | _ => true
   end.
 
@@ -564,7 +588,7 @@ Local Ltac fcase c :=
 
 Definition string_of_predicate {term} (f : term -> string) (p : predicate term) :=
   "(" ^ "(" ^ String.concat "," (map f (pparams p)) ^ ")"
-  ^ "," ^ string_of_universe_instance (puinst p)
+  ^ "," ^ string_of_instance (puinst p)
   ^ ",(" ^ String.concat "," (map (string_of_name ∘ binder_name ∘ decl_name) (pcontext p)) ^ ")"
   ^ "," ^ f (preturn p) ^ ")".
 
@@ -1059,6 +1083,21 @@ Proof.
   eapply All_map_id, All_impl; tea. intuition eauto. apply hg; intuition auto.
 Qed.
 
+Lemma primProp_mapu_id2 {P : term -> Type} {pu put pu' put'} p f g :
+  tPrimProp P p -> test_primu pu put p -> test_primu pu' put' p ->
+  (forall u, pu u -> pu' u -> f u = u) ->
+  (forall t, P t -> put t -> put' t -> g t = t) ->
+  mapu_prim f g p = p.
+Proof.
+  intros hp ht ht' hf hg.
+  destruct p as [? []]; cbn => //. f_equal. f_equal.
+  destruct a; destruct hp; cbn in *. unfold mapu_array_model; cbn.
+  rtoProp. destruct p0. f_equal; intuition eauto.
+  eapply forallb_All in H2. eapply forallb_All in H6. eapply All_prod in a; tea. eapply All_prod in a.
+  2: apply H6.
+  eapply All_map_id, All_impl; tea. intuition eauto. apply hg; intuition auto.
+Qed.
+
 Lemma test_primu_test_primu_tPrimProp {P : term -> Type} {pu put} {pu' : UnivLvl.t -> bool} {put' : term -> bool} p f g :
   tPrimProp P p -> test_primu pu put p ->
   (forall u, pu u -> pu' (f u)) ->
@@ -1437,12 +1476,12 @@ Include PCUICGlobalMaps.
 
 Record parameter_entry := {
   parameter_entry_type      : term;
-  parameter_entry_universes : ulvls_decl }.
+  parameter_entry_universes : univs_decl }.
 
 Record definition_entry := {
   definition_entry_type      : term;
   definition_entry_body      : term;
-  definition_entry_universes : ulvls_decl;
+  definition_entry_universes : univs_decl;
   definition_entry_opaque    : bool }.
 
 Inductive constant_entry :=
@@ -1490,7 +1529,7 @@ Record mutual_inductive_entry := {
   mind_entry_finite    : recursivity_kind;
   mind_entry_params    : context;
   mind_entry_inds      : list one_inductive_entry;
-  mind_entry_universes : ulvls_decl;
+  mind_entry_universes : univs_decl;
   mind_entry_private   : option bool
   (* Private flag for sealing an inductive definition in an enclosing
      module. Not handled by.Common Rocq yet. *) }.

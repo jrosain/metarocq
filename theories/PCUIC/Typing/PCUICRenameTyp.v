@@ -257,7 +257,7 @@ Proof.
      apply andb_andI in H; apply andb_andI in H'; destruct H as [Hc Hbrs]; destruct H' as [Hc' Hbrs'].
      eapply cumul_Case.
      * unfold cumul_predicate in *; destruct_head'_prod.
-       repeat split; eauto.
+       repeat split; eauto; [|apply c2|apply c2|].
        + eapply All2_map. apply forallb_All in Hp, Hp'. repeat toAll.
          eapply All2_impl. 1: tea. cbn; intros. destruct X as [[X [X''' X']] X'']. apply X'; eauto.
        + unfold preturn. cbn. unshelve erewrite (All2_length _ : #|pcontext _| = #|pcontext _|); shelve_unifiable; tea.

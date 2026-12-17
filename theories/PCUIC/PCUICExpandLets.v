@@ -88,14 +88,14 @@ Definition trans_minductive_body md :=
      ind_npars := md.(PCUICEnvironment.ind_npars);
      ind_params := trans_local md.(PCUICEnvironment.ind_params);
      ind_bodies := mapi (trans_one_ind_body md) md.(PCUICEnvironment.ind_bodies);
-     ind_ulvls := md.(PCUICEnvironment.ind_ulvls);
+     ind_univs := md.(PCUICEnvironment.ind_univs);
      ind_variance := md.(PCUICEnvironment.ind_variance)
   |}.
 
 Definition trans_constant_body bd :=
   {| cst_type := trans bd.(PCUICEnvironment.cst_type);
      cst_body := option_map trans bd.(PCUICEnvironment.cst_body);
-     cst_ulvls := bd.(PCUICEnvironment.cst_ulvls);
+     cst_univs := bd.(PCUICEnvironment.cst_univs);
      cst_relevance := bd.(PCUICEnvironment.cst_relevance) |}.
 
 Definition trans_global_decl (d : PCUICEnvironment.global_decl) :=

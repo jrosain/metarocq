@@ -486,6 +486,10 @@ Section UnivCompare.
     compare_univ φ pb (Universe.mk sType l) (Universe.mk sType l') = compare_ulvl φ pb l l'.
   Proof. now destruct pb. Qed.
 
+  Lemma compare_univ_var φ pb l l' x :
+    compare_univ φ pb (Universe.mk (sVar x) l) (Universe.mk (sVar x) l') <-> compare_ulvl φ pb l l'.
+  Proof. destruct pb; cbn; split; easy. Qed.
+
   Section GeneralLemmas.
     Context {univ} {leq_universe : univ -> univ -> Prop} {eq_universe : univ -> univ -> Prop}.
 
@@ -1063,13 +1067,7 @@ Notation "x @@[ u ]" := (subst_level_instance u x) (at level 3,
 
 Class SortSubst A := subst_sort_instance : SortInstance.t -> A -> A.
 
-Notation "x @s[ u ]" := (subst_sort_instance u x) (at level 3,
-  format "x @s[ u ]").
-
 Class UlvlSubst A := subst_ulvl_instance : list UnivLvl.t -> A -> A.
-
-Notation "x @u[ u ]" := (subst_ulvl_instance u x) (at level 3,
-  format "x @u[ u ]").
 
 Class UnivSubst A := subst_instance : Instance.t -> A -> A.
 
@@ -1100,7 +1098,7 @@ fun u e => (subst_level_instance_level u e.1, e.2).
     end.
 
 #[global] Instance subst_instance_sort : UnivSubst Sort.t :=
-  fun u s => s@s[Instance.sorts u].
+  fun u s => subst_sort_instance (Instance.sorts u) s.
 
 Definition subst_ulvl_instance_level (u : list UnivLvl.t) (l : Level.t) : UnivLvl.t :=
   match l with
@@ -1120,13 +1118,13 @@ Definition subst_ulvl_instance_level_expr (u : list UnivLvl.t) (l : LevelExpr.t)
   fun u l => UnivLvl.concat_map (subst_ulvl_instance_level_expr u) l.
 
 #[global] Instance subst_instance_ulvl : UnivSubst UnivLvl.t :=
-  fun u l => l@u[Instance.ulvls u].
+  fun u l => subst_ulvl_instance (Instance.ulvls u) l.
 
 #[global] Instance subst_ulvl_instance_cstr : UlvlSubst UnivConstraint.t :=
-  fun u c => (c.1.1@u[u], c.1.2, c.2@u[u]).
+  fun u c => (subst_ulvl_instance u c.1.1, c.1.2, subst_ulvl_instance u c.2).
 
 #[global] Instance subst_instance_cstr : UnivSubst UnivConstraint.t :=
-  fun u c => c@u[Instance.ulvls u].
+  fun u c => subst_ulvl_instance (Instance.ulvls u) c.
 
 #[global] Instance subst_ulvl_instance_cstrs : UlvlSubst UnivConstraintSet.t :=
   fun u ctrs =>
@@ -1135,7 +1133,7 @@ Definition subst_ulvl_instance_level_expr (u : list UnivLvl.t) (l : LevelExpr.t)
       ctrs UnivConstraintSet.empty.
 
 #[global] Instance subst_instance_cstrs : UnivSubst UnivConstraintSet.t :=
-  fun u ctrs => ctrs@u[Instance.ulvls u].
+  fun u ctrs => subst_ulvl_instance (Instance.ulvls u) ctrs.
 
 Definition subst_instance_level_expr (u : Instance.t) (l : LevelExpr.t) : UnivLvl.t :=
   subst_ulvl_instance_level_expr (Instance.ulvls u) l.
@@ -1150,7 +1148,7 @@ Definition subst_instance_level_expr (u : Instance.t) (l : LevelExpr.t) : UnivLv
   fun u e => Universe.mk (usort e) (subst_level_instance u (ulvl e)).
 
 #[global] Instance subst_instance_univ : UnivSubst Universe.t :=
-  fun u e => Universe.mk (usort e)@s[Instance.sorts u] (ulvl e)@u[Instance.ulvls u].
+  fun u e => Universe.mk (subst_sort_instance (Instance.sorts u) (usort e)) (subst_ulvl_instance (Instance.ulvls u) (ulvl e)).
 
 #[global] Instance subst_level_instance_instance : UnivLevelSubst Instance.t :=
   fun u u' => Instance.map_ulvls (subst_level_instance_univ_lvl u) u'.

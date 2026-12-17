@@ -82,7 +82,7 @@ Proof.
   apply global_ext_constraints_app, sub.
 Qed.
 
-#[global] Instance subrel_extends_cmp_ulvl {cf} pb (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_cmp_ulvl {cf} pb (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (compare_ulvl (global_ext_constraints (Σ, ϕ)) pb)
     (compare_ulvl (global_ext_constraints (Σ', ϕ)) pb).
@@ -92,7 +92,7 @@ Proof.
   apply weakening_env_global_ext_constraints, ext.
 Qed.
 
-#[global] Instance subrel_extends_cmp {cf} pb (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_cmp {cf} pb (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (compare_univ (global_ext_constraints (Σ, ϕ)) pb)
     (compare_univ (global_ext_constraints (Σ', ϕ)) pb).
@@ -102,7 +102,7 @@ Proof.
   apply weakening_env_global_ext_constraints, ext.
 Qed.
 
-#[global] Instance subrel_extends_eq_pb {cf} pb (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_eq_pb {cf} pb (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (eq_univ (global_ext_constraints (Σ, ϕ)))
     (compare_univ (global_ext_constraints (Σ', ϕ)) pb).
@@ -114,19 +114,19 @@ Proof.
   - transitivity (compare_univ (global_ext_constraints (Σ', ϕ)) Conv); tc.
 Qed.
 
-#[global] Instance subrel_extends_eq {cf} (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_eq {cf} (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (eq_univ (global_ext_constraints (Σ, ϕ)))
     (eq_univ (global_ext_constraints (Σ', ϕ))).
 Proof. change (eq_univ ?φ) with (compare_univ φ Conv). tc. Qed.
 
-#[global] Instance subrel_extends_le {cf} (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_le {cf} (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (leq_univ (global_ext_constraints (Σ, ϕ)))
     (leq_univ (global_ext_constraints (Σ', ϕ))).
 Proof. change (leq_univ ?φ) with (compare_univ φ Cumul). tc. Qed.
 
-#[global] Instance subrel_extends_eq_le {cf} (Σ Σ' : global_env) (ϕ : ulvls_decl) :
+#[global] Instance subrel_extends_eq_le {cf} (Σ Σ' : global_env) (ϕ : univs_decl) :
   extends Σ Σ' ->
   RelationClasses.subrelation (eq_univ (global_ext_constraints (Σ, ϕ)))
     (leq_univ (global_ext_constraints (Σ', ϕ))).
@@ -172,10 +172,10 @@ Qed.
 #[global] Hint Resolve weakening_env_is_allowed_elimination : extends.
 
 Lemma weakening_env_consistent_instance {cf} Σ Σ' φ ctrs u (H : extends Σ Σ')
-  : consistent_instance_ext (Σ, φ) ctrs u
-    -> consistent_instance_ext (Σ', φ) ctrs u.
+  : consistent_ulvl_instance_ext (Σ, φ) ctrs u
+    -> consistent_ulvl_instance_ext (Σ', φ) ctrs u.
 Proof.
-    unfold consistent_instance_ext, consistent_instance.
+    unfold consistent_ulvl_instance_ext, consistent_ulvl_instance.
     intros X.
     destruct ctrs; tas.
     destruct X as (H0 & H1 & H2); repeat split; tas.
@@ -227,11 +227,11 @@ Proof.
 Qed.
 
 
-Definition on_udecl_prop (Σ : global_env) (udecl : ulvls_decl)
+Definition on_udecl_prop (Σ : global_env) (udecl : univs_decl)
   := let levels := levels_of_udecl udecl in
      let global_levels := global_levels Σ.(ulvls) in
      let all_levels := LevelSet.union levels global_levels in
-     UnivConstraintSet.For_all (declared_ulvl_cstr_levels all_levels) (constraints_of_udecl udecl).
+     UnivConstraintSet.For_all (declared_ulvl_cstr_levels all_levels) (ulvl_csts_of_udecl udecl).
      (* /\ match udecl with
        | Monomorphic_ctx ctx => LevelSet.for_all (negb ∘ Level.is_var) ctx.1
                                /\ LevelSet.Subset ctx.1 global_levels

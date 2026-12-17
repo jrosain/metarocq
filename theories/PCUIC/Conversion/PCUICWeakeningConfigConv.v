@@ -79,8 +79,8 @@ Proof.
        end.
   - eapply cumul_Evar. solve_all.
   - eapply cumul_Case.
-    * cbv [cumul_predicate] in *; destruct_head'_prod. repeat split; tas.
-      eapply cmp_ulvl_instance_impl';
+    * cbv [cumul_predicate] in *; destruct_head'_prod. split; [|split]; [| |repeat split]; tas.
+      eapply cmp_instance_impl';
         [ hnf; intros * ?; eapply (@cmp_ulvl_config_impl cf1 cf2) | ];
         eassumption.
     * assumption.
@@ -98,7 +98,7 @@ Proof.
     eapply @cmp_global_instance_impl; [ .. | eassumption ].
     3: auto with arith. all: intros ??; now apply (@cmp_ulvl_config_impl cf1 cf2).
   - eapply cumul_Univ. eapply (@cmp_univ_config_impl cf1 cf2); eassumption.
-  - eapply cumul_Const. eapply cmp_ulvl_instance_impl'; eauto; tc.
+  - eapply cumul_Const. eapply cmp_instance_impl'; eauto; tc.
     hnf; intros *; eapply (@cmp_ulvl_config_impl cf1 cf2); eassumption.
 Defined.
 

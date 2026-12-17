@@ -86,9 +86,9 @@ Proof using P Pcmp cf.
   move: (global_variance_sigma_mon gr napp wfΣ ext).
   destruct global_variance_gen as [| |v] => //.
   all: [> intros _ | intros ->; cbn ..]; auto.
-  1: intro H; apply: cmp_instance_opt_variance; move: H => /=.
+  1: intros [H e]; split; auto; apply: cmp_instance_opt_variance; move: H => /=.
   - now apply cmp_ulvl_instance_impl.
-  - intros [H | H]; [left | right].
+  - intros [[H | H] e]; split; auto; [left | right].
     1: eapply cmp_ulvl_instance_impl; tea.
     eapply cmp_ulvl_instance_variance_impl; eassumption.
 Qed.
@@ -112,13 +112,13 @@ Proof using P Pcmp cf.
                        end))).
   - eapply All2_impl'; tea.
     eapply All_impl; eauto.
-  - eauto using cmp_ulvl_instance_impl'.
+  - eauto using cmp_instance_impl'.
   - eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
   - eapply cmp_global_instance_weaken_env. 5:eauto. all:eauto.
   - destruct X as [? [? ?]]; eauto.
     destruct X2 as [? [? ?]].
     constructor; intuition auto; solve_all.
-    eauto using cmp_ulvl_instance_impl'.
+    eauto using cmp_instance_impl'.
   - eapply All2_impl'; tea.
     eapply All_impl; eauto.
     cbn. intros x [? ?] y [? ?]. split; eauto.
@@ -188,9 +188,9 @@ Proof.
        end.
   - eapply cumul_Evar. solve_all.
   - eapply cumul_Case.
-    * cbv [cumul_predicate] in *; destruct_head'_prod. clear c0. repeat split; tas.
+    * cbv [cumul_predicate] in *; destruct_head'_prod. clear c0. split; [|split]; [| |repeat split]; tas.
       + solve_all.
-      + eapply cmp_ulvl_instance_impl'; tea. tc.
+      + eapply cmp_instance_impl'; tea. tc.
       + eauto.
     * eauto.
     * unfold cumul_branches, cumul_branch in *. solve_all.
@@ -205,7 +205,7 @@ Proof.
   - eapply cumul_Construct; eauto. 2:solve_all.
     eapply @cmp_global_instance_weaken_env. 1,2,5:eauto. all: tc.
   - eapply cumul_Univ. eapply subrelations_compare_extends; tea.
-  - eapply cumul_Const. eapply cmp_ulvl_instance_impl'; eauto; tc.
+  - eapply cumul_Const. eapply cmp_instance_impl'; eauto; tc.
 Defined.
 
 Lemma weakening_env_convSpec Σ Σ' φ Γ M N :

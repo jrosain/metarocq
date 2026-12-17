@@ -150,7 +150,7 @@ Variant case_side_conditions `{checker_flags} wf_local_fun typing Σ Γ ci p ps 
 | case_side_info
     (eq_npars : mdecl.(ind_npars) = ci.(ci_npar))
     (wf_pred : wf_predicate mdecl idecl p)
-    (cons : consistent_instance_ext Σ (ind_ulvls mdecl) p.(puinst))
+    (cons : consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls p.(puinst)))
     (wf_pctx : wf_local_fun Σ (Γ ,,, predctx))
     (* The predicate context is fixed, it is only used as a cache for information from the
       global environment *)
@@ -191,10 +191,10 @@ Variant primitive_typing_hyps `{checker_flags}
 Derive Signature for primitive_typing_hyps.
 
 Equations prim_type (p : prim_val term) (cst : kername) : term :=
-prim_type (primInt; _) cst := tConst cst [];
-prim_type (primFloat; _) cst := tConst cst [];
-prim_type (primString; _) cst := tConst cst [];
-prim_type (primArray; primArrayModel a) cst := tApp (tConst cst [a.(array_ulvl)]) a.(array_type).
+prim_type (primInt; _) cst := tConst cst Instance.empty;
+prim_type (primFloat; _) cst := tConst cst Instance.empty;
+prim_type (primString; _) cst := tConst cst Instance.empty;
+prim_type (primArray; primArrayModel a) cst := tApp (tConst cst (Instance.mk [a.(array_ulvl)] [])) a.(array_type).
 Transparent prim_type.
 
 Inductive typing `{checker_flags} (Σ : global_env_ext) (Γ : context) : term -> term -> Type :=
@@ -234,19 +234,19 @@ Inductive typing `{checker_flags} (Σ : global_env_ext) (Γ : context) : term ->
 | type_Const : forall cst u decl,
     wf_local Σ Γ ->
     declared_constant Σ cst decl ->
-    consistent_instance_ext Σ decl.(cst_ulvls) u ->
+    consistent_ulvl_instance_ext Σ decl.(cst_univs) (Instance.ulvls u) ->
     Σ ;;; Γ |- tConst cst u : decl.(cst_type)@[u]
 
 | type_Ind : forall ind u mdecl idecl,
     wf_local Σ Γ ->
     declared_inductive Σ ind mdecl idecl ->
-    consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+    consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
     Σ ;;; Γ |- tInd ind u : idecl.(ind_type)@[u]
 
 | type_Construct : forall ind i u mdecl idecl cdecl,
     wf_local Σ Γ ->
     declared_constructor Σ (ind, i) mdecl idecl cdecl ->
-    consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+    consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
     Σ ;;; Γ |- tConstruct ind i u : type_of_constructor mdecl cdecl (ind, i) u
 
 | type_Case : forall ci p c brs indices ps mdecl idecl,
@@ -741,21 +741,21 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
        on_global_env cumulSpec0 Pj Σ.1 ->
        PΓ Σ Γ ->
        declared_constant Σ.1 cst decl ->
-       consistent_instance_ext Σ decl.(cst_ulvls) u ->
+       consistent_ulvl_instance_ext Σ decl.(cst_univs) (Instance.ulvls u) ->
        P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
          mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
        on_global_env cumulSpec0 Pj Σ.1 ->
        PΓ Σ Γ ->
-       consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+       consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
        P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
 
    (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
            mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
        on_global_env cumulSpec0 Pj Σ.1 ->
        PΓ Σ Γ ->
-       consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+       consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
        P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
 
      (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
@@ -767,7 +767,7 @@ Lemma typing_ind_env_app_size `{cf : checker_flags} :
         eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
         let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
         wf_predicate mdecl idecl p ->
-        consistent_instance_ext Σ (ind_ulvls mdecl) p.(puinst) ->
+        consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls p.(puinst)) ->
         forall pret : Σ ;;; Γ ,,, predctx |- p.(preturn) : tUniv ps,
         P Σ (Γ ,,, predctx) p.(preturn) (tUniv ps) ->
         wf_local Σ (Γ ,,, predctx) ->
@@ -918,10 +918,19 @@ Proof.
           - pose proof (onProjections Xg); auto.
           - pose proof (ind_sorts Xg) as Xg'. unfold check_ind_sorts in *.
             destruct Universe.to_family; auto.
-            split. apply Xg'. destruct indices_matter; auto.
-            eapply type_local_ctx_impl. eapply Xg'. auto. intros ?? Hj. apply Xj; tas.
-            apply lift_typing_impl with (1 := Hj); intros ?? HT. split; tas.
-            apply (IH (_; _; _; HT)).
+            2: split; [apply Xg'|]; destruct Xg' as [_ Xg'].
+            all: split; [apply Xg'|]; destruct Xg' as [_ Xg']; destruct indices_matter; auto.
+            all: eapply type_local_ctx_impl.
+            + eapply Xg'.
+            + auto.
+            + intros ?? Hj. apply Xj; tas.
+              apply lift_typing_impl with (1 := Hj); intros ?? HT. split; tas.
+              apply (IH (_; _; _; HT)).
+            + eapply Xg'.
+            + auto.
+            + intros ?? Hj. apply Xj; tas.
+              apply lift_typing_impl with (1 := Hj); intros ?? HT. split; tas.
+              apply (IH (_; _; _; HT)).
            - apply Xg.(ind_relevance_compat).
            - apply (onIndices Xg). }
         { apply All_local_env_impl with (1 := onP); intros ?? Hj. apply Xj; tas.
@@ -1204,21 +1213,21 @@ Lemma typing_ind_env `{cf : checker_flags} :
         on_global_env cumulSpec0 Pj Σ.1 ->
         PΓ Σ Γ ->
         declared_constant Σ.1 cst decl ->
-        consistent_instance_ext Σ decl.(cst_ulvls) u ->
+        consistent_ulvl_instance_ext Σ decl.(cst_univs) (Instance.ulvls u) ->
         P Σ Γ (tConst cst u) (subst_instance u (cst_type decl))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) u
           mdecl idecl (isdecl : declared_inductive Σ.1 ind mdecl idecl),
         on_global_env cumulSpec0 Pj Σ.1 ->
         PΓ Σ Γ ->
-        consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+        consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
         P Σ Γ (tInd ind u) (subst_instance u (ind_type idecl))) ->
 
     (forall Σ (wfΣ : wf Σ.1) (Γ : context) (wfΓ : wf_local Σ Γ) (ind : inductive) (i : nat) u
             mdecl idecl cdecl (isdecl : declared_constructor Σ.1 (ind, i) mdecl idecl cdecl),
         on_global_env cumulSpec0 Pj Σ.1 ->
         PΓ Σ Γ ->
-        consistent_instance_ext Σ mdecl.(ind_ulvls) u ->
+        consistent_ulvl_instance_ext Σ mdecl.(ind_univs) (Instance.ulvls u) ->
         P Σ Γ (tConstruct ind i u) (type_of_constructor mdecl cdecl (ind, i) u)) ->
 
     (forall (Σ : global_env_ext) (wfΣ : wf Σ) (Γ : context) (wfΓ : wf_local Σ Γ),
@@ -1230,7 +1239,7 @@ Lemma typing_ind_env `{cf : checker_flags} :
       eq_context_upto_names p.(pcontext) (ind_predicate_context ci.(ci_ind) mdecl idecl) ->
       let predctx := case_predicate_context ci.(ci_ind) mdecl idecl p in
       wf_predicate mdecl idecl p ->
-      consistent_instance_ext Σ (ind_ulvls mdecl) p.(puinst) ->
+      consistent_ulvl_instance_ext Σ (ind_univs mdecl) (Instance.ulvls p.(puinst)) ->
       wf_local Σ (Γ ,,, predctx) ->
       forall pret : Σ ;;; Γ ,,, predctx |- p.(preturn) : tUniv ps,
       P Σ (Γ ,,, predctx) p.(preturn) (tUniv ps) ->
@@ -1314,7 +1323,7 @@ Ltac my_rename_hyp h th :=
   | (wf ?E) => fresh "wf" E
   | (wf (fst_ctx ?E)) => fresh "wf" E
   | (wf _) => fresh "wf"
-  | consistent_instance_ext _ _ ?cu => fresh "cu" cu
+  | consistent_ulvl_instance_ext _ _ ?cu => fresh "cu" cu
   | (typing _ _ ?t _) => fresh "type" t
   | (@cumulSpec _ _ _ ?t _) => fresh "cumul" t
   | (@convSpec _ _ ?t _) => fresh "conv" t
